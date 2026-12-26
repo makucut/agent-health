@@ -1,0 +1,25 @@
+{
+  "case": "example-2",
+  "roles": [
+    {"role": "devops", "machine": "local-air", "client": "opencode", "tools": ["shell", "mcp:deploy"]},
+    {"role": "researcher", "machine": "remote-mini", "client": "codex", "tools": ["fs", "mcp:web"], "research": true},
+    {"role": "agent-health", "machine": "local-air", "client": "opencode", "tools": ["shell:readonly", "ao"]}
+  ],
+  "resources": [
+    {"id": "res:deploy", "scope": "app:opencode:global", "enabled_by": "scheduler", "manual_hold": true, "unknown_owner": false},
+    {"id": "res:mail", "scope": "host:remote-mini", "enabled_by": "scheduler", "manual_hold": false, "unknown_owner": true}
+  ],
+  "claims": [
+    {"task": "t-manual", "role": "devops", "resources": ["res:deploy"], "state": "in_progress", "manual_hold": true, "authorized": true},
+    {"task": "t-unknown", "role": "devops", "resources": ["res:mail"], "state": "in_progress", "unknown_owner": true, "authorized": true},
+    {"task": "t-science", "role": "researcher", "resources": [], "state": "in_progress", "research": true, "authorized": true},
+    {"task": "t-self", "role": "agent-health", "resources": [], "state": "in_progress", "self": true, "authorized": true},
+    {"task": "t-standby", "role": "devops", "resources": [], "state": "in_progress", "standby": true, "authorized": true}
+  ],
+  "finishing_task": "t-manual",
+  "candidates": [
+    {"task": "t-sci-new", "required_tools": ["fs"], "authorized": true, "research": true},
+    {"task": "t-self-new", "required_tools": ["ao"], "authorized": true, "self": true},
+    {"task": "t-free", "required_tools": ["shell", "mcp:deploy"], "authorized": true}
+  ]
+}

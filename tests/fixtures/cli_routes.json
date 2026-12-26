@@ -1,0 +1,11 @@
+{
+  "machines": {
+    "host-a": {"host": "alpha-host", "repo": "<home>/workspace/agent-ops-a"},
+    "host-b": {"host": "beta-host", "repo": "<home>/workspace/agent-ops-b"}
+  },
+  "roles": {
+    "alpha": {"default_machine": "host-a", "target_dir": "<home>/workspace/example", "health_check": true},
+    "beta": {"default_machine": "host-b", "target_dir": "<home>/workspace/beta"}
+  },
+  "digest": {"viewer_script": ""}
+}

@@ -1,0 +1,117 @@
+{
+  "boundaries": [
+    "只读核对统一配置与实时 AO 声明一致性，不写 AO 路由、不改客户端配置"
+  ],
+  "command": "binding",
+  "conclusion_classes": {
+    "offline_verified": "离线验证",
+    "real_client_usable": "真实客户端可用",
+    "real_savings": "实际节省",
+    "spec_done": "规范完成"
+  },
+  "data_scope": {
+    "ao_write": false,
+    "client_mcp_config": "read-only (four adapters)",
+    "live_ao_roles": "read-only",
+    "mcp_server_calls": 0,
+    "model_api_calls": 0,
+    "registry": "read-only (governance fields)",
+    "route_config": "read-only",
+    "skills_directories": "read-only (stdlib directory scan)",
+    "ssh_cross_machine": false
+  },
+  "generated_utc": "20261226T204640Z",
+  "interpretation": "配置层信号不等于目标会话实际可见或任务实际调用；unknown 不判掉线或卡死；本期不产出实际节省结论",
+  "registry_mode": "offline-readonly-synthetic",
+  "registry_schema": "agent-health.tool-registry.v1",
+  "role": null,
+  "route_truth": {
+    "config_machine_count": 2,
+    "config_role_count": 17,
+    "live_role_count": 30,
+    "local_host_mapped": true,
+    "local_machine": "[redacted]",
+    "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json governance-only"
+  },
+  "rows": [
+    {
+      "adapter_client": "codex",
+      "client_mcp_configured": true,
+      "client_mcp_enabled_count": 1,
+      "conclusion": "配置层只读核对；不写路由、不推定会话可用",
+      "effective_client": "codex",
+      "effective_machine": "unknown",
+      "reasons": [
+        "registry_machine_pref_fallback",
+        "registry_client_fallback",
+        "unknown_machine_in_unified_config"
+      ],
+      "role": "alpha",
+      "status": "mismatch",
+      "target_dir_configured": false,
+      "target_dir_source": "unknown"
+    },
+    {
+      "adapter_client": "opencode",
+      "client_mcp_configured": true,
+      "client_mcp_enabled_count": 1,
+      "conclusion": "配置层只读核对；不写路由、不推定会话可用",
+      "effective_client": "opencode",
+      "effective_machine": "unknown",
+      "reasons": [
+        "registry_machine_pref_fallback",
+        "registry_client_fallback",
+        "unknown_machine_in_unified_config",
+        "human_pref_differs_from_route_snapshot_informational"
+      ],
+      "role": "beta",
+      "status": "mismatch",
+      "target_dir_configured": false,
+      "target_dir_source": "unknown"
+    },
+    {
+      "adapter_client": "workbuddy",
+      "client_mcp_configured": false,
+      "client_mcp_enabled_count": null,
+      "conclusion": "配置层只读核对；不写路由、不推定会话可用",
+      "effective_client": "workbuddy",
+      "effective_machine": "unknown",
+      "reasons": [
+        "registry_machine_pref_fallback",
+        "registry_client_fallback",
+        "not_registered_ao",
+        "unknown_machine_in_unified_config",
+        "client_not_mapped_to_supported_adapter"
+      ],
+      "role": "gamma",
+      "status": "mismatch",
+      "target_dir_configured": false,
+      "target_dir_source": "unknown"
+    }
+  ],
+  "skills_baseline": {
+    "node_min": "22.20.0",
+    "package": "skills",
+    "publisher": "vercel-labs",
+    "spec": "Agent Skills Specification (SKILL.md YAML frontmatter)",
+    "version": "1.12.2"
+  },
+  "state_layer_coverage": {
+    "actually_invoked": "not_verified_unknown",
+    "config_enabled": "offline_client_config",
+    "installed": "offline_registry_and_directory",
+    "session_visible": "not_verified_unknown"
+  },
+  "summary": {
+    "checked": 3,
+    "mismatch": 3,
+    "ok": 0,
+    "unknown": 0
+  },
+  "tool_state_layers": [
+    "installed 已安装",
+    "config_enabled 配置已启用",
+    "session_visible 目标会话实际可见",
+    "actually_invoked 任务实际调用"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "case": "collab-example-2",
+  "lines": {
+    "mainline": {"kind": "mainline", "lead_role": "coordinator",
+                 "shared_scopes": ["app:codex:global"]},
+    "special:wechat-sim": {"kind": "special", "lead_role": "ecology",
+                           "exclusive_scopes": ["special:wechat-sim"]},
+    "synthetic-science": {"kind": "research_excluded", "lead_role": "researcher"}
+  },
+  "roles": [
+    {"role": "coordinator", "machine": "local-air", "tools": ["ao", "shell", "fs", "search"],
+     "duties": ["wake_smoke"]},
+    {"role": "qa", "machine": "local-air", "tools": ["shell", "ao"],
+     "duties": ["test_verify"]},
+    {"role": "ecology", "machine": "remote-mini", "tools": ["mcp:mail", "shell:readonly"],
+     "duties": ["mail_isolation", "wechat_sim"]},
+    {"role": "researcher", "machine": "remote-mini", "tools": ["fs", "shell", "search"],
+     "domain": "team", "duties": ["investigation"]},
+    {"role": "agent-health", "machine": "local-air", "tools": ["ao", "shell:readonly"]}
+  ],
+  "resources": [
+    {"id": "r-shared", "scope": "app:codex:global", "enabled_by": "scheduler", "line": "mainline"},
+    {"id": "r-excl", "scope": "special:wechat-sim", "enabled_by": "scheduler", "line": "special:wechat-sim"},
+    {"id": "r-sci", "scope": "app:codex:global", "enabled_by": "scheduler", "domain": "research_excluded"}
+  ],
+  "claims": [
+    {"task": "t-main", "line": "mainline", "role": "qa", "resources": ["r-shared"],
+     "state": "in_progress", "authorized": true},
+    {"task": "t-sci", "line": "synthetic-science", "role": "researcher", "resources": ["r-shared", "r-sci"],
+     "state": "in_progress", "domain": "research_excluded", "research": true},
+    {"task": "t-self", "line": "mainline", "role": "agent-health", "resources": [],
+     "state": "in_progress", "self": true}
+  ],
+  "finishing_task": "t-main",
+  "candidates": [
+    {"task": "c1", "line": "special:wechat-sim", "authorized": true, "ownership": "explicit",
+     "simulation_only": true, "intent": ["mail_isolation", "wechat_sim"],
+     "required_tools": ["mcp:mail", "shell:readonly"]},
+    {"task": "c2", "line": "special:wechat-sim", "authorized": true, "ownership": "explicit",
+     "owner_role": "qa", "simulation_only": true, "intent": ["test_verify"],
+     "required_tools": ["shell"]},
+    {"task": "c3", "line": "mainline", "authorized": true, "ownership": "explicit",
+     "owner_role": "qa", "intent": ["test_verify"], "required_tools": ["shell", "ao"]},
+    {"task": "c4", "line": "special:wechat-sim", "authorized": true, "ownership": "explicit",
+     "simulation_only": true, "touch_customers": true,
+     "intent": ["mail_isolation"], "required_tools": ["mcp:mail"]},
+    {"task": "c5", "line": "mainline", "authorized": true, "ownership": "explicit",
+     "owner_role": "agent-health", "intent": ["test_verify"], "required_tools": ["ao"]},
+    {"task": "c6", "line": "synthetic-science", "authorized": true, "ownership": "explicit",
+     "domain": "research_excluded", "research": true,
+     "intent": ["investigation"], "required_tools": ["fs"]}
+  ]
+}

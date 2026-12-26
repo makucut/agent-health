@@ -1,0 +1,20 @@
+{
+  "case": "example-1",
+  "roles": [
+    {"role": "coordinator", "machine": "local-air", "client": "codex", "tools": ["ao", "shell", "fs", "mcp:web"]},
+    {"role": "frontend", "machine": "local-air", "client": "codex-desktop", "tools": ["shell", "fs", "mcp:browser"]},
+    {"role": "qa", "machine": "local-air", "client": "claude-code", "tools": ["shell", "mcp:browser", "ao"]}
+  ],
+  "resources": [
+    {"id": "res:browser", "scope": "app:codex:global", "enabled_by": "scheduler", "manual_hold": false, "unknown_owner": false},
+    {"id": "res:ao-core", "scope": "shared:ao-routes", "enabled_by": "human", "manual_hold": false, "unknown_owner": false}
+  ],
+  "claims": [
+    {"task": "t-finish", "role": "frontend", "resources": ["res:browser"], "state": "in_progress", "authorized": true},
+    {"task": "t-active", "role": "qa", "resources": ["res:browser", "res:ao-core"], "state": "in_progress", "authorized": true}
+  ],
+  "finishing_task": "t-finish",
+  "candidates": [
+    {"task": "t-pin", "human_pinned": true, "pinned_role": "qa", "required_tools": ["mcp:browser", "ao"], "authorized": true}
+  ]
+}

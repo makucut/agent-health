@@ -1,0 +1,293 @@
+"""Typer entry point for the Agent Health read-only CLI (AH-01~AH-09).
+
+Prerequisites: Python 3 + typer installed in the dedicated .venv (see docs/cli-install.md).
+Cost: 0 model/API calls, no config changes, no AO writes, no MCP server calls.
+Boundaries: read-only unified routes config, live ao role list, governance registry,
+role-directory skills and four independent client MCP config adapters.
+"""
+
+import json
+from pathlib import Path
+from typing import Optional
+
+import typer
+
+from . import core
+
+app = typer.Typer(
+    name="agent-health",
+    help=(
+        "Agent Health CLI（只读、离线、脱敏，AH-01~AH-09）。\n"
+        "前提：独立 .venv 内安装 typer；其余逻辑仅用标准库。\n"
+        "数据源：统一 routes 配置（AGENTOPS_ROUTE_CONFIG > 默认 routes 文件 > 显式参数）、实时 ao role list、"
+        "脱敏登记表（治理层字段）、角色目录 skills 与四客户端配置文件（只读 adapter）。\n"
+        "费用：0 次模型/API 调用；不调用 MCP 服务器、不跨机 SSH、不改配置、不启停工具、不回写 AO。\n"
+        "边界：只读报告输出 stdout 与本地脱敏报告目录，不接 AO 运行代码、不做会话隔离。\n"
+        "口径：四层状态（已安装/配置已启用/目标会话实际可见/任务实际调用）与四类结论不得互推；"
+        "unknown 不判掉线或卡死，不产出实际节省结论。"
+    ),
+    no_args_is_help=True,
+)
+hook_app = typer.Typer(
+    name="hook",
+    help="独立只读通知探查入口（本期不接入 ao 运行代码，fail-open）。",
+    no_args_is_help=True,
+)
+app.add_typer(hook_app, name="hook")
+
+
+def _opts(ctx):
+    node = ctx
+    while node is not None:
+        if isinstance(node.obj, dict):
+            return node.obj
+        node = node.parent
+    return {}
+
+
+def _context(opts):
+    try:
+        registry = core.read_registry(opts.get("registry"))
+        route_cfg = core.load_route_config(opts.get("route_config"))
+        live_roles = core.load_live_roles(route_cfg)
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    return registry, route_cfg, live_roles
+
+
+def _emit(result, opts, command):
+    if opts.get("report"):
+        result["report_file"] = core.write_report(result, command)
+    if opts.get("json_output"):
+        text = core.desensitize(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        text = core.desensitize(_render_text(result))
+    typer.echo(text)
+
+
+def _render_text(result, compact=False):
+    cmd = result.get("command")
+    lines = []
+    if not compact:
+        lines.append("[agent-health %s] %s" % (cmd, result.get("generated_utc")))
+        lines.append("数据源: registry=%s, client_mcp=%s, ssh_cross_machine=false, ao_write=false, model_api_calls=0"
+                     % (result.get("registry_mode"),
+                        result["data_scope"]["client_mcp_config"]))
+    if cmd == "probe":
+        lines.append("角色=%s 客户端=%s 工具来源=%s"
+                     % (result.get("role") or "-", result.get("client") or "-",
+                        result.get("requirement_source")))
+        placement = result.get("effective_placement") or {}
+        if placement:
+            lines.append("位置真源: machine=%s client=%s 来源=%s"
+                         % (placement.get("machine"), placement.get("client"),
+                            "、".join(placement.get("placement_sources") or [])))
+        for item in result.get("items") or []:
+            lines.append("  - %s [%s/%s] installed=%s config_enabled=%s session_visible=unknown actually_invoked=unknown"
+                         % (item["ref"], item["ref_type"], item["registration_status"],
+                            item["installed"], item["config_enabled"]))
+            for note in item.get("notes") or []:
+                lines.append("      注: %s" % note)
+        lines.append("unknown 项=%d 待核项=%s" % (len(result.get("unknown_items") or []),
+                                                 "、".join(result.get("gaps") or []) or "无"))
+        lines.append("四层状态: 已安装 / 配置已启用 / 目标会话实际可见 / 任务实际调用；%s"
+                     % result.get("interpretation", ""))
+    elif cmd == "skills":
+        s = result.get("summary") or {}
+        lines.append("覆盖角色=%s 跳过角色=%s skills=%s lock一致=%s 本地改动=%s 缺失=%s 采样版本=%s"
+                     % (s.get("roles_covered"), s.get("roles_skipped"), s.get("skills"),
+                        s.get("consistent"), s.get("local_changes"), s.get("missing"),
+                        (result.get("skills_baseline") or {}).get("version")))
+        for row in result.get("roles") or []:
+            lines.append("  - 角色=%s client=%s covered=%s gap=%s"
+                         % (row["role"], row["client"] or "-", row["covered"], row["gap_reason"] or "无"))
+            for c in row.get("clients") or []:
+                lines.append("      %s: %s" % (c["client"], c.get("counts") or c.get("error")))
+        if result.get("coverage_gaps"):
+            lines.append("覆盖缺口: %s" % json.dumps(result["coverage_gaps"], ensure_ascii=False))
+    elif cmd == "mcp":
+        s = result.get("summary") or {}
+        lines.append("adapter=%s registered=%s enabled=%s disabled=%s fail_open=%s"
+                     % (s.get("adapters"), s.get("registered"), s.get("enabled"),
+                        s.get("disabled"), s.get("fail_open")))
+        for snap in result.get("snapshots") or []:
+            lines.append("  - %s: source=%s scope=%s registered=%s enabled=%s disabled=%s visibility=%s errors=%s"
+                         % (snap["client"], snap["source"], snap["scope"],
+                            len(snap["registered"]), len(snap["enabled"]), len(snap["disabled"]),
+                            snap["visibility"], "、".join(snap["errors"]) or "无"))
+    elif cmd == "status":
+        c = result.get("registry_counts") or {}
+        lines.append("登记: 角色=%s 工具=%s 已注册AO=%s 缺AO=%s 有规划=%s 待核引用=%s"
+                     % (c.get("roles"), c.get("tools"), c.get("roles_registered_ao"),
+                        c.get("roles_missing_ao"), c.get("roles_with_plan"),
+                        c.get("tool_ref_unresolved")))
+        ms = result.get("client_mcp_summary") or {}
+        lines.append("本机四客户端 MCP: fail_open=%s codes=%s"
+                     % (ms.get("fail_open_count"), "、".join(ms.get("error_codes") or []) or "无"))
+        rt = result.get("route_truth") or {}
+        lines.append("统一配置: 本机映射=%s 配置机器=%s 配置角色=%s 实时角色=%s"
+                     % (rt.get("local_host_mapped"), rt.get("config_machine_count"),
+                        rt.get("config_role_count"), rt.get("live_role_count")))
+        if result.get("role"):
+            lines.append("角色明细: %s" % json.dumps(result.get("role_detail"), ensure_ascii=False))
+        if result.get("machine"):
+            lines.append("机器明细: %s" % json.dumps(result.get("machines"), ensure_ascii=False))
+        lines.append("未知项数=%d（不判断活跃/掉线，不编节省量）" % len(result.get("registry_unknowns") or []))
+    elif cmd == "binding":
+        s = result.get("summary") or {}
+        lines.append("核对=%s ok=%s mismatch=%s unknown=%s"
+                     % (s.get("checked"), s.get("ok"), s.get("mismatch"), s.get("unknown")))
+        for row in result.get("rows") or []:
+            lines.append("  - %s: machine=%s client=%s adapter=%s status=%s reasons=%s"
+                         % (row["role"], row["effective_machine"], row["effective_client"],
+                            row["adapter_client"], row["status"], "、".join(row["reasons"]) or "无"))
+    elif cmd == "hook pre-notify":
+        lines.append("模式=%s 任务=%s 角色=%s fail_open=%s ao代码未改=%s 不回写AO=%s 不阻断AO=%s"
+                     % (result.get("mode"), result.get("task"), result.get("role"),
+                        result.get("fail_open"), result.get("ao_code_modified"),
+                        result.get("ao_comment_written"), result.get("would_block_ao")))
+        lines.extend(_render_text(result.get("probe") or {}, compact=True).splitlines())
+    lines.append("边界: %s" % "；".join(result.get("boundaries") or []))
+    return "\n".join(lines)
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    registry: Optional[Path] = typer.Option(
+        None, "--registry", help="只读登记表路径（默认 data/tool-registry.json；合成替代）"
+    ),
+    route_config: Optional[Path] = typer.Option(
+        None, "--route-config", help="只读统一路由配置路径（优先级低于 AGENTOPS_ROUTE_CONFIG 与默认 routes 文件）"
+    ),
+    config_home: Optional[Path] = typer.Option(
+        None, "--config-home", help="只读客户端配置家目录覆盖（仅离线合成验收用）"
+    ),
+    json_output: bool = typer.Option(False, "--json", help="输出脱敏 JSON"),
+    report: bool = typer.Option(False, "--report", help="另写本地脱敏报告到 reports/cli/"),
+):
+    """前提、费用与边界见 --help；全部命令严格只读。"""
+    ctx.obj = {
+        "registry": registry,
+        "route_config": route_config,
+        "config_home": config_home,
+        "json_output": json_output,
+        "report": report,
+    }
+
+
+@app.command("probe")
+def probe_cmd(
+    ctx: typer.Context,
+    role: Optional[str] = typer.Option(None, "--role", help="按登记表角色取其工具需求"),
+    app: Optional[str] = typer.Option(None, "--app", help="按客户端/app 汇总相关角色工具需求"),
+    tools: Optional[str] = typer.Option(None, "--tools", help="显式所需工具清单（逗号分隔，覆盖登记表需求）"),
+):
+    """只读探查所需 MCP/Skill 的四层状态与 unknown；不推定可用、不改配置。"""
+    if bool(role) == bool(app):
+        typer.echo("参数错误: --role 与 --app 必须且只能指定一个", err=True)
+        raise typer.Exit(code=2)
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.probe(registry, role=role, app=app, tools=tools,
+                            route_cfg=route_cfg, live_roles=live_roles,
+                            config_home=opts.get("config_home"))
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "probe")
+
+
+@app.command("skills")
+def skills_cmd(
+    ctx: typer.Context,
+    role: Optional[str] = typer.Option(None, "--role", help="只看指定角色目录"),
+    cross_check: bool = typer.Option(False, "--cross-check", help="可选离线 npx skills 交叉校验（仅建议，不联网）"),
+):
+    """纯标准库只读盘点角色目录 skills 与 skills-lock.json v2；不写锁文件。"""
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.skills(registry, role=role, route_cfg=route_cfg,
+                             live_roles=live_roles, config_home=opts.get("config_home"),
+                             cross_check=cross_check)
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "skills")
+
+
+@app.command("mcp")
+def mcp_cmd(
+    ctx: typer.Context,
+    client: Optional[str] = typer.Option(None, "--client", help="只看指定客户端（codex/opencode/claude/agy）"),
+):
+    """四独立只读 adapter → 统一 ClientMcpSnapshot；fail-open，不调用服务器。"""
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.mcp(registry, client=client, route_cfg=route_cfg,
+                          live_roles=live_roles, config_home=opts.get("config_home"))
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "mcp")
+
+
+@app.command("status")
+def status_cmd(
+    ctx: typer.Context,
+    role: Optional[str] = typer.Option(None, "--role", help="只看指定角色的登记状态"),
+    machine: Optional[str] = typer.Option(None, "--machine", help="只看指定机器的只读摘要"),
+):
+    """汇总 AO 声明快照、四客户端 MCP 配置摘要与登记缺口；不判断活跃或掉线。"""
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.status(registry, role=role, machine=machine,
+                             route_cfg=route_cfg, live_roles=live_roles,
+                             config_home=opts.get("config_home"))
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "status")
+
+
+@app.command("binding")
+def binding_cmd(
+    ctx: typer.Context,
+    role: Optional[str] = typer.Option(None, "--role", help="只看指定角色（默认全量）"),
+):
+    """只读核对角色与机器、客户端 adapter 一致性；不写路由。"""
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.binding(registry, role=role, route_cfg=route_cfg,
+                              live_roles=live_roles, config_home=opts.get("config_home"))
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "binding")
+
+
+@hook_app.command("pre-notify")
+def hook_pre_notify_cmd(
+    ctx: typer.Context,
+    task: str = typer.Option(..., "--task", help="任务号（仅 ID，不传正文或会话标识）"),
+    role: str = typer.Option(..., "--role", help="目标角色"),
+    app: Optional[str] = typer.Option(None, "--app", help="可选覆盖客户端/app"),
+    tools: Optional[str] = typer.Option(None, "--tools", help="可选显式所需工具清单"),
+):
+    """独立只读通知前探查（fail-open）；不改 ao、不回写 AO 评论、不阻断通知。"""
+    opts = _opts(ctx)
+    registry, route_cfg, live_roles = _context(opts)
+    try:
+        result = core.hook_pre_notify(registry, task=task, role=role, app=app, tools=tools,
+                                      route_cfg=route_cfg, live_roles=live_roles,
+                                      config_home=opts.get("config_home"))
+    except core.CliInputError as exc:
+        typer.echo("输入错误: %s" % str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+    _emit(result, opts, "hook pre-notify")

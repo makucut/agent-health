@@ -1,0 +1,34 @@
+{
+  "case": "collab-example-1",
+  "lines": {
+    "mainline": {"kind": "mainline", "lead_role": "coordinator",
+                 "exclusive_scopes": ["shared:mainline-notes"],
+                 "shared_scopes": ["app:codex:global"]},
+    "special:xiwei": {"kind": "special", "lead_role": "ecology",
+                      "exclusive_scopes": ["special:xiwei-sim"]}
+  },
+  "roles": [
+    {"role": "coordinator", "machine": "local-air", "tools": ["ao", "shell", "fs", "search"],
+     "duties": ["intent_split", "evidence_review"]},
+    {"role": "researcher", "machine": "remote-mini", "tools": ["fs", "shell", "search"],
+     "domain": "team", "duties": ["investigation", "source_review", "evidence_gathering"]},
+    {"role": "pm", "machine": "local-air", "tools": ["fs", "search", "ao"],
+     "duties": ["roadmap", "docs"]},
+    {"role": "qa", "machine": "local-air", "tools": ["shell", "ao"],
+     "duties": ["test_verify", "independent_review"]},
+    {"role": "ecology", "machine": "remote-mini", "tools": ["mcp:mail", "shell:readonly"],
+     "duties": ["mail_isolation", "customer_service"]}
+  ],
+  "resources": [],
+  "claims": [],
+  "candidates": [
+    {"task": "c1", "line": "mainline", "authorized": true, "ownership": "explicit",
+     "intent": ["investigation", "source_review"], "required_tools": ["fs", "search"]},
+    {"task": "c2", "line": "mainline", "authorized": true, "ownership": "explicit",
+     "owner_role": "qa", "intent": ["investigation", "test_verify"], "required_tools": ["shell", "ao"]},
+    {"task": "c3", "line": "mainline", "authorized": true, "ownership": "unknown",
+     "intent": ["docs"], "required_tools": ["fs"]},
+    {"task": "c4", "line": "special:xiwei", "authorized": true, "ownership": "explicit",
+     "simulation_only": true, "intent": ["mail_isolation"], "required_tools": ["mcp:mail"]}
+  ]
+}

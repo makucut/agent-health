@@ -1,0 +1,9 @@
+{
+  "machines": {
+    "synthetic-host": {"host": "synthetic-host", "repo": "<home>/workspace/agent-health"}
+  },
+  "roles": {
+    "alpha": {"default_machine": "synthetic-host", "target_dir": "<home>/roles/alpha", "health_check": true},
+    "beta": {"default_machine": "synthetic-host", "target_dir": "<home>/roles/beta", "health_check": true}
+  }
+}

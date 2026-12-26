@@ -1,0 +1,107 @@
+{
+  "schema": "agent-health.tool-registry.v1",
+  "task": "synthetic-cli-registry",
+  "generated_at_utc": "2026-12-25T00:00:00Z",
+  "mode": "offline-readonly-synthetic",
+  "counts": {
+    "roles": 3,
+    "tools": 2,
+    "roles_registered_ao": 2,
+    "roles_missing_ao": ["gamma"],
+    "roles_with_plan": 3,
+    "tool_ref_unresolved": 1
+  },
+  "tool_state_layers": ["installed 已安装", "config_enabled 配置已启用", "session_visible 目标会话实际可见", "actually_invoked 任务实际调用"],
+  "conclusion_classes": {
+    "spec_done": "规范完成",
+    "offline_verified": "离线验证",
+    "real_client_usable": "真实客户端可用",
+    "real_savings": "实际节省"
+  },
+  "reference_rules": {
+    "builtin": ["ao", "shell", "shell:readonly", "fs", "search", "sqlite:readonly"]
+  },
+  "tool_ref_map": {
+    "mcp:alpha": {"resolves_to": "t-mcp", "status": "已登记"},
+    "skill:beta": {"status": "占位待核"}
+  },
+  "unknowns": ["synthetic-unknown-1", "synthetic-unknown-2"],
+  "machines": {
+    "host-a": {"alias_note": "合成机器别名"},
+    "host-b": {"alias_note": "合成远端别名"}
+  },
+  "roles": [
+    {
+      "role": "alpha",
+      "cn": "合成角色甲",
+      "machine_pref": ["host-a"],
+      "client_pref": ["codex"],
+      "base_tools": ["shell", "fs"],
+      "status": {"registered": "已注册(AO, codex/host-a, 2026-12-25)", "enabled": null, "visible": "实际可用未知"},
+      "plan": {
+        "machine": ["host-a"],
+        "client": ["codex"],
+        "base_tools": "shell/fs",
+        "on_demand_tools": "mcp:alpha/skill:beta/unregistered-x",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    },
+    {
+      "role": "beta",
+      "cn": "合成角色乙",
+      "machine_pref": ["host-a", "host-b"],
+      "client_pref": ["codex"],
+      "base_tools": ["shell"],
+      "status": {"registered": "已注册(AO, opencode/host-a, 2026-12-25)", "enabled": null, "visible": "实际可用未知"},
+      "plan": {
+        "machine": ["host-a", "host-b"],
+        "client": ["opencode"],
+        "base_tools": "shell",
+        "on_demand_tools": "t-skill",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    },
+    {
+      "role": "gamma",
+      "cn": "合成角色丙（未登记）",
+      "machine_pref": ["host-b"],
+      "client_pref": ["workbuddy"],
+      "base_tools": ["fs"],
+      "status": {"registered": "未注册 AO", "enabled": null, "visible": "未知"},
+      "plan": {
+        "machine": ["host-b"],
+        "client": ["workbuddy"],
+        "base_tools": "fs",
+        "on_demand_tools": "mcp:alpha",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "t-mcp",
+      "type": "mcp",
+      "name": "t-mcp",
+      "purpose": "合成 MCP",
+      "management": "按需",
+      "machines": ["host-a"],
+      "clients": {
+        "codex": {"installed": true, "enabled": "配置存在", "visible": "未探测", "verified_at": "2026-12-25"}
+      }
+    },
+    {
+      "id": "t-skill",
+      "type": "skill",
+      "name": "t-skill",
+      "purpose": "合成技能",
+      "management": "按需",
+      "machines": ["host-a"],
+      "clients": {
+        "opencode": {"installed": true, "enabled": false, "visible": "未探测", "verified_at": "2026-12-25"}
+      }
+    }
+  ]
+}

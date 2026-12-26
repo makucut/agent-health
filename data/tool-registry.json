@@ -1,0 +1,103 @@
+{
+  "schema": "agent-health.tool-registry.v1",
+  "task": "synthetic-v1",
+  "generated_at_utc": "2026-12-26T00:00:00Z",
+  "mode": "offline-readonly-synthetic",
+  "notice": "合成示例模板：真实私有登记表已迁出至本地备份，不入公开仓。",
+  "counts": {
+    "roles": 3,
+    "tools": 2,
+    "roles_registered_ao": 2,
+    "roles_missing_ao": ["gamma"],
+    "roles_with_plan": 3,
+    "tool_ref_unresolved": 1
+  },
+  "tool_state_layers": [
+    "installed 已安装",
+    "config_enabled 配置已启用",
+    "session_visible 目标会话实际可见",
+    "actually_invoked 任务实际调用"
+  ],
+  "conclusion_classes": {
+    "spec_done": "规范完成：仅文档/登记口径成立，不代表运行状态",
+    "offline_verified": "离线验证：合成数据单测/试排通过，不代表真实客户端",
+    "real_client_usable": "真实客户端可用：需目标会话实际观察证据",
+    "real_savings": "实际节省：需可比样本，当前全部未知"
+  },
+  "reference_rules": {
+    "builtin": ["ao", "shell", "shell:readonly", "fs", "fs:readonly", "search", "python:stdlib"],
+    "resolution_examples": ["mcp:alpha → t-mcp（已登记）", "skill:beta → 占位待核"],
+    "unresolved_policy": "解析不到 tools[].id 且非 builtin 的引用一律标待核"
+  },
+  "tool_ref_map": {
+    "mcp:alpha": {"resolves_to": "t-mcp", "status": "已登记"},
+    "skill:beta": {"status": "占位待核"}
+  },
+  "unknowns": ["synthetic-unknown-1", "synthetic-unknown-2"],
+  "roles": [
+    {
+      "role": "alpha",
+      "cn": "合成角色甲",
+      "client_pref": ["codex"],
+      "base_tools": ["shell", "fs"],
+      "status": {"registered": "已注册(AO, codex/synthetic-host, 2026-12-26)", "enabled": null, "visible": "实际可用未知"},
+      "plan": {
+        "client": ["codex"],
+        "base_tools": "shell/fs",
+        "on_demand_tools": "mcp:alpha/skill:beta/unregistered-x",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    },
+    {
+      "role": "beta",
+      "cn": "合成角色乙",
+      "client_pref": ["opencode"],
+      "base_tools": ["shell"],
+      "status": {"registered": "已注册(AO, opencode/synthetic-host, 2026-12-26)", "enabled": null, "visible": "实际可用未知"},
+      "plan": {
+        "client": ["opencode"],
+        "base_tools": "shell",
+        "on_demand_tools": "t-skill",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    },
+    {
+      "role": "gamma",
+      "cn": "合成角色丙（未登记）",
+      "client_pref": ["workbuddy"],
+      "base_tools": ["fs"],
+      "status": {"registered": "未注册 AO", "enabled": null, "visible": "未知"},
+      "plan": {
+        "client": ["workbuddy"],
+        "base_tools": "fs",
+        "on_demand_tools": "mcp:alpha",
+        "conclusion_class": "spec_done",
+        "implemented": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "t-mcp",
+      "type": "mcp",
+      "name": "t-mcp",
+      "purpose": "合成 MCP",
+      "management": "按需",
+      "clients": {
+        "codex": {"installed": true, "enabled": "配置存在", "visible": "未探测", "verified_at": "2026-12-26"}
+      }
+    },
+    {
+      "id": "t-skill",
+      "type": "skill",
+      "name": "t-skill",
+      "purpose": "合成技能",
+      "management": "按需",
+      "clients": {
+        "opencode": {"installed": true, "enabled": false, "visible": "未探测", "verified_at": "2026-12-26"}
+      }
+    }
+  ]
+}

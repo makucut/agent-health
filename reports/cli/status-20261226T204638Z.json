@@ -1,0 +1,171 @@
+{
+  "boundaries": [
+    "机器与角色位置真源为统一 routes.json + 实时 ao role list；登记表仅保留治理层字段",
+    "MCP 配置摘要来自四客户端只读 adapter；不调用服务器、不据此判会话可见或实际调用",
+    "不判断活跃或掉线；缺失数据标未知；不编造节省量"
+  ],
+  "client_mcp_summary": {
+    "error_codes": [],
+    "fail_open_count": 0,
+    "snapshots": [
+      {
+        "client": "codex",
+        "disabled": [],
+        "enabled": [
+          "t-mcp"
+        ],
+        "errors": [],
+        "observed_at": "2026-12-26T20:46:38Z",
+        "registered": [
+          "t-mcp"
+        ],
+        "scope": "global",
+        "source": "codex_config_toml",
+        "transport": {
+          "t-mcp": "stdio"
+        },
+        "visibility": "configured"
+      },
+      {
+        "client": "opencode",
+        "disabled": [
+          "disabled-one"
+        ],
+        "enabled": [
+          "t-mcp"
+        ],
+        "errors": [],
+        "observed_at": "2026-12-26T20:46:38Z",
+        "registered": [
+          "disabled-one",
+          "t-mcp"
+        ],
+        "scope": "global",
+        "source": "opencode_config_json",
+        "transport": {
+          "disabled-one": "unknown",
+          "t-mcp": "unknown"
+        },
+        "visibility": "configured"
+      },
+      {
+        "client": "claude",
+        "disabled": [
+          "blocked-mcp"
+        ],
+        "enabled": [
+          "t-mcp"
+        ],
+        "errors": [],
+        "observed_at": "2026-12-26T20:46:38Z",
+        "registered": [
+          "blocked-mcp",
+          "t-mcp"
+        ],
+        "scope": "global",
+        "source": "claude_settings_json",
+        "transport": {
+          "blocked-mcp": "stdio",
+          "t-mcp": "stdio"
+        },
+        "visibility": "configured"
+      },
+      {
+        "client": "agy",
+        "disabled": [],
+        "enabled": [
+          "t-mcp"
+        ],
+        "errors": [],
+        "observed_at": "2026-12-26T20:46:38Z",
+        "registered": [
+          "t-mcp"
+        ],
+        "scope": "global",
+        "source": "agy_settings_json",
+        "transport": {
+          "t-mcp": "http"
+        },
+        "visibility": "configured"
+      }
+    ]
+  },
+  "command": "status",
+  "conclusion_classes": {
+    "offline_verified": "离线验证",
+    "real_client_usable": "真实客户端可用",
+    "real_savings": "实际节省",
+    "spec_done": "规范完成"
+  },
+  "data_scope": {
+    "ao_write": false,
+    "client_mcp_config": "read-only (four adapters)",
+    "live_ao_roles": "read-only",
+    "mcp_server_calls": 0,
+    "model_api_calls": 0,
+    "registry": "read-only (governance fields)",
+    "route_config": "read-only",
+    "skills_directories": "read-only (stdlib directory scan)",
+    "ssh_cross_machine": false
+  },
+  "generated_utc": "20261226T204638Z",
+  "interpretation": "配置层信号不等于目标会话实际可见或任务实际调用；unknown 不判掉线或卡死；本期不产出实际节省结论",
+  "machine": null,
+  "machines": {
+    "[redacted]": {
+      "is_local": false,
+      "repo_configured": true,
+      "ssh_configured": true
+    },
+    "[redacted]": {
+      "is_local": true,
+      "repo_configured": true,
+      "ssh_configured": true
+    }
+  },
+  "registry_counts": {
+    "roles": 3,
+    "roles_missing_ao": [
+      "gamma"
+    ],
+    "roles_registered_ao": 2,
+    "roles_with_plan": 3,
+    "tool_ref_unresolved": 1,
+    "tools": 2
+  },
+  "registry_mode": "offline-readonly-synthetic",
+  "registry_schema": "agent-health.tool-registry.v1",
+  "registry_unknowns": [
+    "synthetic-unknown-1",
+    "synthetic-unknown-2"
+  ],
+  "role": null,
+  "role_detail": null,
+  "route_truth": {
+    "config_machine_count": 2,
+    "config_role_count": 17,
+    "live_role_count": 30,
+    "local_host_mapped": true,
+    "local_machine": "[redacted]",
+    "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json governance-only"
+  },
+  "skills_baseline": {
+    "node_min": "22.20.0",
+    "package": "skills",
+    "publisher": "vercel-labs",
+    "spec": "Agent Skills Specification (SKILL.md YAML frontmatter)",
+    "version": "1.12.2"
+  },
+  "state_layer_coverage": {
+    "actually_invoked": "not_verified_unknown",
+    "config_enabled": "offline_client_config",
+    "installed": "offline_registry_and_directory",
+    "session_visible": "not_verified_unknown"
+  },
+  "tool_state_layers": [
+    "installed 已安装",
+    "config_enabled 配置已启用",
+    "session_visible 目标会话实际可见",
+    "actually_invoked 任务实际调用"
+  ]
+}

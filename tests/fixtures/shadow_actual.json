@@ -1,0 +1,14 @@
+{
+  "s01": {"ao_task": "ao-synth.001", "actual_role": "devops", "source": "authoritative-role"},
+  "s02": {"ao_task": "ao-synth.002", "actual_role": "qa", "source": "authoritative-role"},
+  "s03": {"ao_task": "ao-synth.003", "actual_role": "backend", "source": "authoritative-role"},
+  "s04": {"ao_task": "ao-synth.004", "actual_role": "pm", "source": "authoritative-role"},
+  "s05": {"ao_task": "ao-synth.005", "actual_role": "qa", "source": "authoritative-role"},
+  "s06": {"ao_task": "ao-synth.006", "actual_role": "infra", "source": "authoritative-role"},
+  "s07": {"ao_task": "ao-synth.007", "actual_role": "agent-ops", "source": "authoritative-role"},
+  "s08": {"ao_task": "ao-synth.008", "actual_role": "ecology", "source": "authoritative-role"},
+  "s09": {"ao_task": "ao-synth.009", "actual_role": "coordinator", "source": "authoritative-role"},
+  "s10": {"ao_task": "ao-synth.010", "actual_role": "devops", "source": "authoritative-role"},
+  "s11": {"ao_task": "ao-synth.011", "actual_role": "agent-ops", "source": "authoritative-role"},
+  "s12": {"ao_task": "ao-synth.012", "actual_role": "pm", "source": "authoritative-role"}
+}

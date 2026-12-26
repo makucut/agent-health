@@ -1,0 +1,12 @@
+data/*
+!data/tool-registry.json
+!data/tool-registry.example.json
+!data/agentops-routes.example.json
+reports/*
+!reports/cli/
+!reports/public-repo-audit.md
+.env*
+*.jsonl
+__pycache__/
+
+.venv/

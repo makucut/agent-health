@@ -1,0 +1,234 @@
+{
+  "ao_code_modified": false,
+  "ao_comment_written": false,
+  "app_override": null,
+  "boundaries": [
+    "本期为独立只读命令，不接入或修改 ao 运行代码",
+    "仅输出 stdout 与本地脱敏报告，不回写任务板、不触发循环唤醒",
+    "外部触发须 fail-open：超时或失败仅本地告警，绝不阻断通知",
+    "所需工具来源仅登记表与显式 --tools；本期不读取任意外部文件"
+  ],
+  "command": "hook pre-notify",
+  "conclusion_classes": {
+    "offline_verified": "离线验证",
+    "real_client_usable": "真实客户端可用",
+    "real_savings": "实际节省",
+    "spec_done": "规范完成"
+  },
+  "data_scope": {
+    "ao_write": false,
+    "client_mcp_config": "read-only (four adapters)",
+    "live_ao_roles": "read-only",
+    "mcp_server_calls": 0,
+    "model_api_calls": 0,
+    "registry": "read-only (governance fields)",
+    "route_config": "read-only",
+    "skills_directories": "read-only (stdlib directory scan)",
+    "ssh_cross_machine": false
+  },
+  "fail_open": true,
+  "generated_utc": "20261226T204642Z",
+  "interpretation": "配置层信号不等于目标会话实际可见或任务实际调用；unknown 不判掉线或卡死；本期不产出实际节省结论",
+  "mode": "standalone_readonly",
+  "probe": {
+    "boundaries": [
+      "只读探查，不改配置、不启停工具、不做会话隔离",
+      "不调用 MCP 服务器、不回写 AO 评论、不做活跃/掉线判断"
+    ],
+    "client": "codex",
+    "client_mcp": [
+      {
+        "client": "codex",
+        "disabled": [],
+        "enabled": [
+          "t-mcp"
+        ],
+        "errors": [],
+        "observed_at": "2026-12-26T20:46:42Z",
+        "registered": [
+          "t-mcp"
+        ],
+        "scope": "global",
+        "source": "codex_config_toml",
+        "transport": {
+          "t-mcp": "stdio"
+        },
+        "visibility": "configured"
+      }
+    ],
+    "command": "probe",
+    "conclusion_classes": {
+      "offline_verified": "离线验证",
+      "real_client_usable": "真实客户端可用",
+      "real_savings": "实际节省",
+      "spec_done": "规范完成"
+    },
+    "data_scope": {
+      "ao_write": false,
+      "client_mcp_config": "read-only (four adapters)",
+      "live_ao_roles": "read-only",
+      "mcp_server_calls": 0,
+      "model_api_calls": 0,
+      "registry": "read-only (governance fields)",
+      "route_config": "read-only",
+      "skills_directories": "read-only (stdlib directory scan)",
+      "ssh_cross_machine": false
+    },
+    "effective_placement": {
+      "client": "codex",
+      "machine": "unknown",
+      "placement_sources": [
+        "registry_machine_pref_fallback",
+        "registry_client_fallback"
+      ],
+      "registered_in_live_ao": false,
+      "target_dir_configured": false,
+      "target_dir_source": "unknown"
+    },
+    "gaps": [
+      "skill:beta",
+      "unregistered-x"
+    ],
+    "generated_utc": "20261226T204642Z",
+    "interpretation": "配置层信号不等于目标会话实际可见或任务实际调用；unknown 不判掉线或卡死；本期不产出实际节省结论",
+    "items": [
+      {
+        "actually_invoked": null,
+        "conclusion_class": "offline_verified",
+        "config_enabled": null,
+        "installed": true,
+        "notes": [],
+        "ref": "shell",
+        "ref_type": "builtin",
+        "registration_status": "内建能力",
+        "resolved": "shell",
+        "session_visible": null
+      },
+      {
+        "actually_invoked": null,
+        "conclusion_class": "offline_verified",
+        "config_enabled": null,
+        "installed": true,
+        "notes": [],
+        "ref": "fs",
+        "ref_type": "builtin",
+        "registration_status": "内建能力",
+        "resolved": "fs",
+        "session_visible": null
+      },
+      {
+        "actually_invoked": null,
+        "conclusion_class": "offline_verified",
+        "config_enabled": true,
+        "installed": true,
+        "notes": [
+          "仅配置启用信号，未知会话可见与调用"
+        ],
+        "ref": "mcp:alpha",
+        "ref_type": "tool_id",
+        "registration_status": "已登记",
+        "resolved": "t-mcp",
+        "session_visible": null
+      },
+      {
+        "actually_invoked": null,
+        "conclusion_class": "unknown",
+        "config_enabled": null,
+        "installed": null,
+        "notes": [
+          "待核，不自动启用或禁用"
+        ],
+        "ref": "skill:beta",
+        "ref_type": "abstract",
+        "registration_status": "占位待核",
+        "resolved": null,
+        "session_visible": null
+      },
+      {
+        "actually_invoked": null,
+        "conclusion_class": "unknown",
+        "config_enabled": null,
+        "installed": null,
+        "notes": [
+          "待核，不自动启用或禁用"
+        ],
+        "ref": "unregistered-x",
+        "ref_type": "abstract",
+        "registration_status": "未登记待核",
+        "resolved": null,
+        "session_visible": null
+      }
+    ],
+    "registry_mode": "offline-readonly-synthetic",
+    "registry_schema": "agent-health.tool-registry.v1",
+    "requirement_source": "role_plan",
+    "role": "alpha",
+    "route_truth": {
+      "config_machine_count": 2,
+      "config_role_count": 17,
+      "live_role_count": 30,
+      "local_host_mapped": true,
+      "local_machine": "[redacted]",
+      "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json governance-only"
+    },
+    "skills_baseline": {
+      "node_min": "22.20.0",
+      "package": "skills",
+      "publisher": "vercel-labs",
+      "spec": "Agent Skills Specification (SKILL.md YAML frontmatter)",
+      "version": "1.12.2"
+    },
+    "state_layer_coverage": {
+      "actually_invoked": "not_verified_unknown",
+      "config_enabled": "offline_client_config",
+      "installed": "offline_registry_and_directory",
+      "session_visible": "not_verified_unknown"
+    },
+    "tool_state_layers": [
+      "installed 已安装",
+      "config_enabled 配置已启用",
+      "session_visible 目标会话实际可见",
+      "actually_invoked 任务实际调用"
+    ],
+    "unknown_items": [
+      "shell",
+      "fs",
+      "mcp:alpha",
+      "skill:beta",
+      "unregistered-x"
+    ]
+  },
+  "registry_mode": "offline-readonly-synthetic",
+  "registry_schema": "agent-health.tool-registry.v1",
+  "role": "alpha",
+  "route_truth": {
+    "config_machine_count": 2,
+    "config_role_count": 17,
+    "live_role_count": 30,
+    "local_host_mapped": true,
+    "local_machine": "[redacted]",
+    "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json governance-only"
+  },
+  "skills_baseline": {
+    "node_min": "22.20.0",
+    "package": "skills",
+    "publisher": "vercel-labs",
+    "spec": "Agent Skills Specification (SKILL.md YAML frontmatter)",
+    "version": "1.12.2"
+  },
+  "state_layer_coverage": {
+    "actually_invoked": "not_verified_unknown",
+    "config_enabled": "offline_client_config",
+    "installed": "offline_registry_and_directory",
+    "session_visible": "not_verified_unknown"
+  },
+  "task": "ao-synth.001",
+  "timeout_budget_sec_if_externally_triggered": 2,
+  "tool_state_layers": [
+    "installed 已安装",
+    "config_enabled 配置已启用",
+    "session_visible 目标会话实际可见",
+    "actually_invoked 任务实际调用"
+  ],
+  "would_block_ao": false
+}

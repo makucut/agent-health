@@ -1,0 +1,10 @@
+#!/bin/sh
+# Agent Health 主命令入口：底层 python3 -m agent_health（独立 venv）
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PY="$ROOT/.venv/bin/python"
+if [ ! -x "$PY" ]; then
+  echo "agent-health: 独立 venv 未安装，参见 docs/cli-install.md" >&2
+  exit 2
+fi
+exec "$PY" -m agent_health "$@"

@@ -1,0 +1,2 @@
+[mcp_servers.t-mcp]
+command = "synthetic-bin"
