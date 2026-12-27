@@ -71,9 +71,14 @@ def _render_text(result, compact=False):
     lines = []
     if not compact:
         lines.append("[agent-health %s] %s" % (cmd, result.get("generated_utc")))
+        reg_label = result.get("registry_mode")
+        if reg_label == "absent":
+            reg_label = "absent/optional"
         lines.append("数据源: registry=%s, client_mcp=%s, ssh_cross_machine=false, ao_write=false, model_api_calls=0"
-                     % (result.get("registry_mode"),
+                     % (reg_label,
                         result["data_scope"]["client_mcp_config"]))
+        if result.get("hint"):
+            lines.append("提示: %s" % result["hint"])
     if cmd == "probe":
         lines.append("角色=%s 客户端=%s 工具来源=%s"
                      % (result.get("role") or "-", result.get("client") or "-",
@@ -156,7 +161,7 @@ def _render_text(result, compact=False):
 def main(
     ctx: typer.Context,
     registry: Optional[Path] = typer.Option(
-        None, "--registry", help="只读登记表路径（默认 data/tool-registry.json；合成替代）"
+        None, "--registry", help="可选只读登记表路径（默认 data/tool-registry.json，缺失时自动回退 routes + ao role list；显式传入且缺失时报错）"
     ),
     route_config: Optional[Path] = typer.Option(
         None, "--route-config", help="只读统一路由配置路径（优先级低于 AGENTOPS_ROUTE_CONFIG 与默认 routes 文件）"

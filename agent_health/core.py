@@ -99,11 +99,37 @@ def utc_stamp():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+def empty_registry():
+    """Return an empty optional registry when the default file is absent."""
+    return {
+        "mode": "absent",
+        "schema": "optional_absent",
+        "roles": [],
+        "tools": [],
+        "tool_ref_map": {},
+        "reference_rules": {},
+        "counts": {},
+        "unknowns": [],
+    }
+
+
+def _is_registry_absent(registry):
+    return not registry or registry.get("mode") == "absent"
+
+
 def read_registry(path=None):
-    """Read the governance registry JSON without modifying it."""
-    p = Path(path) if path else DEFAULT_REGISTRY
+    """Read the optional governance registry JSON without modifying it.
+
+    If `path` is omitted and DEFAULT_REGISTRY does not exist, return an empty
+    optional registry (`mode="absent"`). If `path` is explicitly provided and
+    missing, raise CliInputError("registry_not_found").
+    """
+    explicit = path is not None
+    p = Path(path) if explicit else DEFAULT_REGISTRY
     if not p.is_file():
-        raise CliInputError("registry_not_found")
+        if explicit:
+            raise CliInputError("registry_not_found")
+        return empty_registry()
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -260,12 +286,14 @@ def _split_refs(value):
     return out
 
 
-def role_by_name(registry, role):
+def role_by_name(registry, role, optional=False):
     if not role:
         return None
-    for r in registry.get("roles") or []:
+    for r in (registry or {}).get("roles") or []:
         if r.get("role") == role:
             return r
+    if optional or _is_registry_absent(registry):
+        return None
     raise CliInputError("role_not_in_registry")
 
 
@@ -321,16 +349,19 @@ def _meta(command, registry, route_cfg=None, live_roles=None, config_home=None):
     local = route_cfg.get("local_machine") or "unknown"
     snaps = mcp_adapters.probe_mcp(config_home=config_home)
     mcp_ok = any(not s["errors"] for s in snaps)
-    return {
+    absent = _is_registry_absent(registry)
+    empty_sources = absent and not route_cfg.get("available") and not live_roles.get("available")
+    meta = {
         "command": command,
         "generated_utc": utc_stamp(),
-        "registry_mode": registry.get("mode", "unknown"),
-        "registry_schema": registry.get("schema", "unknown"),
+        "registry_mode": "absent" if absent else registry.get("mode", "unknown"),
+        "registry_schema": "optional_absent" if absent else registry.get("schema", "unknown"),
+        "registry_optional": True,
         "skills_baseline": skills_scan.SKILLS_BASELINE,
         "data_scope": {
             "route_config": "read-only" if route_cfg.get("available") else "unavailable",
             "live_ao_roles": "read-only" if live_roles.get("available") else "unavailable",
-            "registry": "read-only (governance fields)",
+            "registry": "absent/optional" if absent else "read-only (governance fields)",
             "client_mcp_config": "read-only (four adapters)" if mcp_ok else FAIL_OPEN_CODES["mcp"],
             "skills_directories": "read-only (stdlib directory scan)",
             "ssh_cross_machine": False,
@@ -344,7 +375,7 @@ def _meta(command, registry, route_cfg=None, live_roles=None, config_home=None):
             "config_machine_count": len(route_cfg.get("machines") or {}),
             "config_role_count": len(route_cfg.get("roles") or {}),
             "live_role_count": len(live_roles.get("roles") or {}),
-            "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json governance-only",
+            "precedence": "AGENTOPS_ROUTE_CONFIG > default routes config > explicit; live ao role list for placement; tool-registry.json optional governance-only",
         },
         "tool_state_layers": registry.get("tool_state_layers") or [
             "installed 已安装", "config_enabled 配置已启用",
@@ -362,13 +393,19 @@ def _meta(command, registry, route_cfg=None, live_roles=None, config_home=None):
             "本期不产出实际节省结论"
         ),
     }
+    if empty_sources:
+        meta["hint"] = (
+            "未检测到 routes 配置、ao role list 与登记表；返回空状态，"
+            "可通过 --route-config 或 --registry 指定"
+        )
+    return meta
 
 
 def effective_role_placement(registry, role, route_cfg=None, live_roles=None):
     """Resolve machine/client/dir truth: live ao role list + routes config, registry fallback."""
     cfg = route_cfg or {"roles": {}, "machines": {}, "machine_aliases": {}, "local_machine": "unknown"}
     live = (live_roles or {}).get("roles") or {}
-    rec = role_by_name(registry, role)
+    rec = role_by_name(registry, role, optional=True) or {}
     live_rec = live.get(role)
     cfg_role = (cfg.get("roles") or {}).get(role) or {}
     machines = cfg.get("machines") or {}
@@ -390,8 +427,10 @@ def effective_role_placement(registry, role, route_cfg=None, live_roles=None):
     client = (live_rec or {}).get("client") if live_rec else None
     if not client:
         plan = (rec.get("plan") or {})
-        client = (plan.get("client") or rec.get("client_pref") or [None])[0]
-        sources.append("registry_client_fallback")
+        fallback_client = (plan.get("client") or rec.get("client_pref") or [None])[0]
+        if fallback_client:
+            client = fallback_client
+            sources.append("registry_client_fallback")
     return {
         "machine": machine or "unknown",
         "client": client,
@@ -415,8 +454,14 @@ def probe(registry, role=None, app=None, tools=None, route_cfg=None, live_roles=
           config_home=None):
     """Probe required MCP/Skill refs against offline config (four-layer, no inference)."""
     role_rec = role_by_name(registry, role)
+    placement = effective_role_placement(registry, role, route_cfg, live_roles) if role else None
     plan = (role_rec or {}).get("plan") or {}
-    app_raw = app or (plan.get("client") or [None])[0] or ((role_rec or {}).get("client_pref") or [None])[0]
+    app_raw = (
+        app
+        or (plan.get("client") or [None])[0]
+        or ((role_rec or {}).get("client_pref") or [None])[0]
+        or ((placement or {}).get("client"))
+    )
     client = normalize_app(app_raw)
     refs, source = _required_refs(registry, role, client, tools)
     tools_by_id = {t.get("id"): t for t in registry.get("tools") or []}
@@ -597,15 +642,15 @@ def status(registry, role=None, machine=None, route_cfg=None, live_roles=None, c
     if role:
         rec = role_by_name(registry, role)
         result["role_detail"] = {
-            "role": rec.get("role"),
-            "cn": rec.get("cn"),
+            "role": (rec or {}).get("role") or role,
+            "cn": (rec or {}).get("cn"),
             "governance": {
                 k: rec.get(k) for k in ("model_tier", "client_pref", "base_tools", "task_tools", "plan")
                 if k in rec
-            },
+            } if rec else {},
             "placement": effective_role_placement(registry, role, cfg, live),
-            "registered_status": rec.get("status"),
-            "registry_fallback_only": not live.get("available"),
+            "registered_status": (rec or {}).get("status"),
+            "registry_fallback_only": bool(rec) and not live.get("available"),
         }
     return result
 
@@ -619,10 +664,15 @@ def binding(registry, role=None, route_cfg=None, live_roles=None, config_home=No
     rows = []
     local = cfg.get("local_machine") or "unknown"
     supported = set(mcp_adapters.CLIENTS)
-    for rec in registry.get("roles") or []:
-        rname = rec.get("role")
+    reg_roles = {r.get("role"): r for r in (registry.get("roles") or []) if r.get("role")}
+    if reg_roles:
+        role_names = sorted(reg_roles)
+    else:
+        role_names = sorted(set((cfg.get("roles") or {}).keys()) | set((live.get("roles") or {}).keys()))
+    for rname in role_names:
         if role and rname != role:
             continue
+        rec = reg_roles.get(rname) or {}
         placement = effective_role_placement(registry, rname, cfg, live)
         machine = placement["machine"]
         client = normalize_app(placement["client"])

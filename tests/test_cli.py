@@ -540,6 +540,63 @@ class AgentHealthCliTests(unittest.TestCase):
                          "outside_approved_roots")
         self._assert_clean(json.dumps(rows + gaps, ensure_ascii=False))
 
+    def test_optional_registry_absent_fallback_and_explicit_error(self):
+        from unittest import mock
+        missing = Path(self.tmp.name) / "no-such-registry.json"
+        empty_home = Path(self.tmp.name) / "empty-config-home"
+        empty_home.mkdir(exist_ok=True)
+        # 1) Default registry absent: all commands succeed with registry=absent/optional
+        with mock.patch.object(core, "DEFAULT_REGISTRY", missing), \
+             mock.patch.object(core, "load_live_roles",
+                               return_value={"available": False, "roles": {}, "error": "ao_role_list_unavailable"}):
+            base = ["--route-config", str(FIXTURES / "cli_routes.json"),
+                    "--config-home", str(empty_home)]
+            for args in (["status"], ["skills"], ["mcp"], ["probe", "--role", "alpha"], ["binding"],
+                         ["hook", "pre-notify", "--task", "ao-synth.001", "--role", "alpha"]):
+                r_txt = self.runner.invoke(app, base + args)
+                self.assertEqual(r_txt.exit_code, 0, (args, r_txt.output[:300]))
+                self.assertIn("registry=absent/optional", r_txt.output)
+                self._assert_clean(r_txt.output)
+                r_json = self.runner.invoke(app, base + ["--json"] + args)
+                self.assertEqual(r_json.exit_code, 0, (args, r_json.output[:300]))
+                data = json.loads(r_json.output)
+                self.assertEqual(data["registry_mode"], "absent")
+                self.assertEqual(data["data_scope"]["registry"], "absent/optional")
+                self.assertTrue(data["registry_optional"])
+            # 2) Explicit --registry pointing to a missing file still fails with registry_not_found
+            r_err = self.runner.invoke(app, ["--registry", str(missing), "status"])
+            self.assertEqual(r_err.exit_code, 2)
+            self.assertIn("registry_not_found", r_err.output)
+
+    def test_absent_registry_routes_and_ao_empty_state_hint(self):
+        from unittest import mock
+        missing = Path(self.tmp.name) / "missing-registry.json"
+        missing_routes = Path(self.tmp.name) / "missing-routes.json"
+        empty_home = Path(self.tmp.name) / "no-client-home"
+        empty_home.mkdir(exist_ok=True)
+        with mock.patch.object(core, "DEFAULT_REGISTRY", missing), \
+             mock.patch.object(core, "DEFAULT_ROUTE_CONFIG", missing_routes), \
+             mock.patch.object(core, "load_live_roles",
+                               return_value={"available": False, "roles": {}, "error": "ao_role_list_unavailable"}):
+            base = ["--config-home", str(empty_home)]
+            for args in (["status"], ["skills"], ["mcp"], ["probe", "--role", "alpha"], ["binding"]):
+                r = self.runner.invoke(app, base + ["--json"] + args)
+                self.assertEqual(r.exit_code, 0, (args, r.output[:300]))
+                data = json.loads(r.output)
+                self.assertEqual(data["registry_mode"], "absent")
+                self.assertEqual(data["data_scope"]["route_config"], "unavailable")
+                self.assertEqual(data["data_scope"]["live_ao_roles"], "unavailable")
+                self.assertIn("hint", data)
+                self._assert_clean(r.output)
+            r_txt = self.runner.invoke(app, base + ["status"])
+            self.assertEqual(r_txt.exit_code, 0)
+            self.assertIn("提示:", r_txt.output)
+
+    def test_pyproject_registers_ah_and_agent_health_scripts(self):
+        text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('agent-health = "agent_health.cli:app"', text)
+        self.assertIn('ah = "agent_health.cli:app"', text)
+
     def test_ac_ah_02_03_public_tree_audit_clean(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location(
