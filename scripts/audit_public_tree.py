@@ -32,6 +32,7 @@ INCLUDE_GLOBS = (
     "docs/first-run.md",
     "docs/metrics.md",
     "docs/cli-install.md",
+    "docs/team-setup.md",
     "docs/key-points.md",
     "docs/timeline.md",
     "docs/public-repo-manifest.md",

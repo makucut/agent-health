@@ -1,16 +1,28 @@
 ---
 name: agent-health
-description: Inspect role-level skill bindings and manage private and public skill links with the Agent Health CLI.
+description: Inspect role skill assignments, configure a private skill library and restore role-level links with Agent Health.
 ---
 
 # Agent Health
 
-Use `ah --version` and `ah skills --help` to check capabilities. Use a trusted workspace root containing `index/roles.json` and `index/skill-sources.json`. Do not substitute a user's home directory. Inventory with `ah skills list --workspace ROOT --role ROLE`. This reports configured links, not runtime use.
+Use `ah --version` and `ah skills --help`. These instructions target the public 0.2.1 CLI on macOS/Linux. Installing the skill alone does not install the CLI. For wheel installation use the [README](https://github.com/makucut/agent-health#readme).
 
-Preview changes with `--dry-run`. Only apply requested changes.
+## First use
 
-- `ah skills create NAME --role ROLE --workspace ROOT` creates a private SKILL.md template and a relative link. Complete the template in its source library.
-- `ah skills link NAME --role ROLE --workspace ROOT` shares an existing skill. Use `--source ALIAS/path/NAME` if multiple skills share a name. Public sources must already be installed in their configured location.
-- `ah skills rm NAME --role ROLE --workspace ROOT` removes just the selected reference and matching symlink. Preserve source files and other roles. Resolve conflicts manually.
-- After reviewing and committing source edits, run `ah skills sync --source ALIAS --workspace ROOT` to pin the local Git revision. This command never commits or pushes.
-- In a fresh workspace, prepare the configured sources before running `ah skills restore --workspace ROOT`. Verify with `--check`. Never replace unrelated files to make checks pass.
+1. Determine whether the user wants a temporary demo, an existing team, or a new team. Use the [two-repository walkthrough](https://github.com/makucut/agent-health/blob/main/docs/team-setup.md) for exact commands. Never depend on the maintainer's private repositories.
+2. For a new team, confirm the owner and names before creating two private repositories. Keep roles and the index in one, private skill files in the other. Check remote visibility before pushing. Ignore nested source checkouts and generated links. Keep credentials, live routes, databases and session records outside Git.
+3. Use an absolute trusted ROOT. Map each role to its own relative directory in `index/roles.json`. In `index/skill-sources.json` set schema 1, sources (relative root and public/private visibility), private_source, revisions, collections and links. Initialize each Git alias in revisions before sync. Visibility labels do not grant access.
+4. For an existing team, clone both repositories and any public sources, then check out the commits recorded in revisions. Never overwrite local edits. Do not initialize an AO database to resolve a skill error.
+
+## Day-to-day commands
+
+Use `--workspace ROOT` or a local `~/.config/agent-health/skills-workspace.json` with absolute workspace, index and sources paths. An explicit workspace bypasses that profile. Preview writes with `--dry-run`.
+
+- `ah skills list --role ROLE --workspace ROOT` reads assignments. `ah skills --role ROLE` performs inventory and may query AO. Neither proves runtime use.
+- `ah skills create NAME --role ROLE --workspace ROOT` writes a private template and registers a link. Complete the source SKILL.md.
+- `ah skills link NAME --source ALIAS/path/NAME --role ROLE --workspace ROOT` links an existing source. Specify the alias for ambiguous names. Prepare public sources first.
+- `ah skills rm NAME --role ROLE --workspace ROOT` detaches only the selected reference and matching symlink. Preserve the source, other roles and conflicting local files.
+- Commit and push reviewed skill changes first. `ah skills sync --source ALIAS --workspace ROOT` records local Git HEAD. It does not fetch, commit or push. Review and commit the updated index separately.
+- `ah skills restore --workspace ROOT` requires an explicit root. It adds missing links from prepared files. Use `--check` to validate links and report conflicts. Verify Git revisions separately.
+
+Report what changed, unresolved sources and whether a fresh restore passed. Keep user-global skills untouched. Role links do not declare an AO role or authorize task operations.

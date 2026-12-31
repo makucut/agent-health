@@ -1,14 +1,28 @@
 # Agent Health
 
-AH 0.2.1 提供角色技能盘点、配置维护和冷启动恢复。健康检查默认只读。技能管理命令按指定工作区写入，不安装全局技能。
+用同一张配置表管理角色技能。编辑者和审稿人可以共用一份技能，换机后从固定版本恢复各自的入口。AH 也提供只读健康检查。任务板由 [Agent Ops](https://github.com/makucut/agent-ops) 管理，单独试用 AH 无需任务库或模型密钥。
 
-## 安装与快速验证
+## 安装 0.2.1
 
-下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.1) 的 wheel，使用 Python 3.10+ 与 uv。技能管理使用 POSIX 文件锁和相对软链接，支持 macOS 与 Linux。
+技能管理适用于 macOS 和 Linux，需要 Python 3.10+、Git 和 uv。在空目录下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.1) 的 wheel 和 SHA256SUMS，校验后安装。已有 AH 时先核对版本和扩展，避免覆盖定制安装。
 
 ```bash
-uv tool install ./agent_health-0.2.1-py3-none-any.whl
+base=https://github.com/makucut/agent-health/releases/download/v0.2.1
+wheel=agent_health-0.2.1-py3-none-any.whl
+curl -fLsS "$base/$wheel" -o "$wheel" &&
+curl -fLsS "$base/SHA256SUMS" -o SHA256SUMS &&
+(shasum -a 256 -c SHA256SUMS || sha256sum -c SHA256SUMS) &&
+uv tool install "./$wheel" &&
 ah --version
+```
+
+预期输出 `agent-health 0.2.1`。找不到命令时检查 `uv tool dir --bin` 是否在 PATH 中。让客户端读取[技能说明](skills/agent-health/SKILL.md)可了解使用方法。单独安装提示词不会安装 CLI。
+
+## 五分钟试用
+
+在 Bash 中运行。只写入临时目录，无需 GitHub 账号。
+
+```bash
 root=$(mktemp -d)
 mkdir -p "$root"/{index,roles/editor,roles/reviewer}
 echo '{"editor":"roles/editor","reviewer":"roles/reviewer"}' > "$root/index/roles.json"
@@ -32,23 +46,20 @@ ah skills rm review --role editor --workspace "$root"
 ah skills restore --workspace "$root" --check
 ```
 
-实际内容保存在 `share/library/review/SKILL.md`。移除 editor 的链接后 reviewer 仍能使用。公开技能先由包管理器安装到配置好的目录，再用 `--source public/example` 指定来源。所有路径相对工作区，目录布局可自行配置。只使用可信的配置与来源。
+结果应为 `private=1`、`missing_before=0`。审稿人的 `roles/reviewer/.agents/skills/review` 仍指向 `share/library/review`。创建命令只生成模板，实际流程写进源目录的 `SKILL.md`。示例没有 Git 来源，`revisions` 为空，不能直接执行 `sync`。
 
-使用 Git 管理源库时，在 revisions 中配置来源及其提交号。提交源库改动后执行 `ah skills sync --source private --workspace "$root"` 更新版本引用。命令不联网、不提交。若工作区有 SHA256SUMS，配置变更会同步维护对应摘要。新机先准备技能来源，再执行 `ah skills restore --workspace "$root"` 补齐链接。管理命令支持 `--dry-run`，遇到冲突保留原文件。
+## 用自己的私仓组建团队
 
-日常可以用 `~/.config/agent-health/skills-workspace.json` 指定 workspace（角色根）、index（配置目录）和 sources（别名到本地目录的映射），均使用绝对路径。显式 --workspace 使用该目录内的 index 和源目录，不读取个人映射。
+按[双私仓初始化与换机恢复](docs/team-setup.md)建立两个由你控制的私仓。一个保存角色和分配表，另一个保存私有技能。仓名和路径可自选。公开技能可直接使用已安装的包或公开 Git 检出。无需访问作者的任何私仓。
 
-[技能使用说明](skills/agent-health/SKILL.md) · [健康检查说明](docs/cli-install.md)
+| 目的 | 命令 | 作用 |
+| --- | --- | --- |
+| 核对分配 | `ah skills list` | 查看配置表，可选 `--role` |
+| 盘点实际目录 | `ah skills --role editor` | 按客户端和 AO 路由盘点，可能查询 AO |
+| 日常维护 | `ah skills create`、`link`、`rm` | 修改单个角色入口和配置表 |
+| 固定来源版本 | `ah skills sync --source private` | 记录本地 Git 提交，不推送 |
+| 冷启动 | `ah skills restore --workspace "$root"` | 从已准备的来源补齐链接，`--check` 只验证 |
 
-## 公开仓基线（AH-01~AH-09）
+管理命令使用 `--workspace` 或[本机路径配置](docs/team-setup.md#本机快捷配置)。`restore` 始终显式传入工作区。AH 不接管用户全局技能，也不授予任务权限。
 
-- 仅含脱敏代码、合成模板、脱敏文档、全合成测试与 fixture 及 `reports/cli/` 4 份脱敏 JSON 与公开仓审计报告；真实登记表、真实报告、私有协作口径、真实 routes 映射与四客户端真实 MCP 配置均不入仓。
-- 无 CC Switch SQLite 依赖；无网络拉取、无 MCP 服务器调用、无 AO 写入、0 模型调用。
-- 快速离线验收：`python3 -m unittest discover -s tests`（venv 内执行含 CLI 用例）、`python3 scripts/audit_public_tree.py`。
-
-## 运行节奏
-- 首轮先用历史数据建立基线。日常目标为北京时间每天 09:00 检查一次，回看前一完整自然日。
-- 每周一在同一次检查中附七日趋势。定时执行未安装，先验证手工报告。
-- 本机报告存 `reports/daily/YYYY-MM-DD.md`，周报存 `reports/weekly/YYYY-Www.md`；脱敏 CLI 摘要存 `reports/cli/`。
-- 同日重跑注明修订时间，保留旧结果。正常情况不额外通知，异常只回填原单。
-- 详细数据只留本地，data/ 用于后续增量统计。当前无数据库、常驻服务或额外依赖。
+[健康检查与源码安装](docs/cli-install.md) · [公开内容边界](docs/public-repo-manifest.md)

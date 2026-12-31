@@ -1,31 +1,20 @@
-# Agent Health CLI 安装与验收说明（AH-01~AH-09）
+# AH 0.2.1 安装与健康检查
 
-对应 PRD 条款：`AH-01`~`AH-09`（`PRD: agent-health/docs/product/requirements/ah-v1-skills-mcp.md@v0.1-draft`）。本文件为脱敏公开口径，仅本机使用，不发 PyPI。
+[安装发布版](../README.md) · [使用自己的私仓初始化与恢复](team-setup.md)
 
-## 1. 安装方式与依赖例外
+## 1. 源码安装
 
-`docs/first-run.md` 原约束「仅 Python 标准库、禁止安装依赖」已获批准例外：**仅允许在独立 venv 内安装 `typer`，其余逻辑全部标准库，不污染系统 Python**。私有 DB 桥接与 `sqlite3` 依赖已按 `AH-01` 彻底移除（无桥接函数/常量、命令行选项及对应结果字段）。
+在可信检出根目录使用 Python 3.10+。以下示例在独立虚拟环境安装项目及依赖。离开虚拟环境使用 deactivate。
 
-```
+```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install typer
+. .venv/bin/activate
+python -m pip install .
+ah --version
+ah skills --help
 ```
 
-- 主命令：`bin/agent-health`（或 venv 激活后 `agent-health`）；底层 `.venv/bin/python -m agent_health`。
-- 撤除方式：删除 `.venv/` 与 `bin/agent-health`；不触碰系统 Python 或任何外部配置。`.venv/` 已加入 `.gitignore`。
-
-### 本机 uvx 用法
-
-`pyproject.toml` 声明 `typer` 依赖与 `[project.scripts] agent-health = "agent_health.cli:app"`：
-
-```
-uvx --from <workspace> agent-health --help
-uvx --from <workspace> agent-health status
-```
-
-- `agent_health/core.py` 的 `ROOT` 优先读 `AGENT_HEALTH_HOME`，未设置时默认 `<home>/platform/agent-health`；在 uvx 缓存目录运行仍能正确定位 `data/tool-registry.json` 与 `reports/cli`。
-- 源码变更后若读到旧缓存，用 `uv cache clean agent-health` 或 `uvx --refresh` 重建。
-- 全部只读与脱敏边界不变：不修改登记表、不跨机 SSH、不调用 MCP 服务器、不回写 AO、0 模型调用。
+以下只读说明仅适用于健康检查。`ah skills list` 读取工作区角色分配表，`ah skills` 单独执行走健康盘点。create、link、rm、sync 和 restore 可写入工作区。`AGENT_HEALTH_HOME` 选择健康检查的数据根，工作区管理另用 `--workspace`。
 
 ### 统一路由配置 SSOT（AH-04）
 
@@ -63,16 +52,16 @@ uvx --from <workspace> agent-health status
 
 ```
 .venv/bin/python -m unittest discover -s tests
-bin/agent-health --help
-bin/agent-health probe --role alpha
-bin/agent-health skills --role alpha
-bin/agent-health mcp
-bin/agent-health status
-bin/agent-health binding
-bin/agent-health hook pre-notify --task ao-synth.001 --role alpha
+agent-health --help
+agent-health probe --role alpha
+agent-health skills --role alpha
+agent-health mcp
+agent-health status
+agent-health binding
+agent-health hook pre-notify --task ao-synth.001 --role alpha
 python3 scripts/audit_public_tree.py
 ```
 
-- `unittest`：78 项 OK（含私有 DB 桥接彻底移除、角色目录与锁解析、四 adapter 与 fail-open、禁用列表优先、脱敏哨兵、只读哈希、交叉校验开关、覆盖缺口、公开仓审计与逐条 AC 断言）。
+- `unittest`：在对应检出上运行并核对结果（含私有 DB 桥接彻底移除、角色目录与锁解析、四 adapter 与 fail-open、禁用列表优先、脱敏哨兵、只读哈希、交叉校验开关、覆盖缺口、公开仓审计与逐条 AC 断言）。
 - `audit_public_tree.py`：按 `docs/public-repo-manifest.md` 扫描公开仓候选集，检查真实绝对路径/机器实名/真实任务号/会话标识/凭据/`*.bak` 清零。
 - 详细逐条 AC-AH-01~09 自检证据见 `reports/public-repo-audit.md`（脱敏汇总）。
