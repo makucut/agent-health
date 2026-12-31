@@ -30,3 +30,7 @@
 - 代码禁止：已废弃的私有 DB 桥接符号与选项（`ccswitch*` 系列）、`import sqlite3` / `from sqlite3`。
 - 防线保留：`agent_health/core.py` 的 `SENSITIVE_PATTERNS`、`tests/test_cli.py` 的 `FORBIDDEN`、合成 `ao-synth.*` 占位任务号。
 - 命令：`python3 scripts/audit_public_tree.py`（退出码 0 表示候选集 `CLEAN`）。
+
+## 0.2.1
+
+公开技能说明位于 skills/agent-health/SKILL.md。agent_health 下包含角色链接生成和配置维护模块。测试使用临时目录与合成角色，真实技能来源、角色表和用户配置不入仓。

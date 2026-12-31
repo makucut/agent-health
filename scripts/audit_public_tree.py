@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 INCLUDE_GLOBS = (
     "agent_health/*.py",
+    "skills/agent-health/SKILL.md",
     "bin/agent-health",
     "pyproject.toml",
     ".gitignore",

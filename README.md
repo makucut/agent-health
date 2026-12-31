@@ -1,8 +1,44 @@
 # Agent Health
 
-独立的团队运行健康与效能检查工作区。当前阶段为手动只读体检与角色目录级 skills/MCP 治理探查。
-从本目录启动客户端，读 [职责](AGENTS.md)，核对 `ao role declare --help` 后用真实会话声明 agent-health。
-确认角色读回后等待授权派单。首次执行见 [首轮计划](docs/first-run.md) 和 [指标](docs/metrics.md)；跨会话重要时间点、裁决与未决项见 [重要时间与里程碑](docs/timeline.md)，授权、语义与边界速查见 [关键点速查](docs/key-points.md)；CLI 安装与验收见 [CLI 说明](docs/cli-install.md)，公开仓入仓/不入仓清单见 [公开仓清单](docs/public-repo-manifest.md)。
+AH 0.2.1 提供角色技能盘点、配置维护和冷启动恢复。健康检查默认只读。技能管理命令按指定工作区写入，不安装全局技能。
+
+## 安装与快速验证
+
+下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.1) 的 wheel，使用 Python 3.10+ 与 uv。技能管理使用 POSIX 文件锁和相对软链接，支持 macOS 与 Linux。
+
+```bash
+uv tool install ./agent_health-0.2.1-py3-none-any.whl
+ah --version
+root=$(mktemp -d)
+mkdir -p "$root"/{index,roles/editor,roles/reviewer}
+echo '{"editor":"roles/editor","reviewer":"roles/reviewer"}' > "$root/index/roles.json"
+cat > "$root/index/skill-sources.json" <<'JSON'
+{
+  "schema": 1,
+  "private_source": "private",
+  "sources": {
+    "private": {"root":"share","visibility":"private"},
+    "public": {"root":"tools","visibility":"public"}
+  },
+  "collections": [],
+  "revisions": {},
+  "links": {}
+}
+JSON
+ah skills create review --role editor --workspace "$root"
+ah skills link review --role reviewer --workspace "$root"
+ah skills list --workspace "$root"
+ah skills rm review --role editor --workspace "$root"
+ah skills restore --workspace "$root" --check
+```
+
+实际内容保存在 `share/library/review/SKILL.md`。移除 editor 的链接后 reviewer 仍能使用。公开技能先由包管理器安装到配置好的目录，再用 `--source public/example` 指定来源。所有路径相对工作区，目录布局可自行配置。只使用可信的配置与来源。
+
+使用 Git 管理源库时，在 revisions 中配置来源及其提交号。提交源库改动后执行 `ah skills sync --source private --workspace "$root"` 更新版本引用。命令不联网、不提交。若工作区有 SHA256SUMS，配置变更会同步维护对应摘要。新机先准备技能来源，再执行 `ah skills restore --workspace "$root"` 补齐链接。管理命令支持 `--dry-run`，遇到冲突保留原文件。
+
+日常可以用 `~/.config/agent-health/skills-workspace.json` 指定 workspace（角色根）、index（配置目录）和 sources（别名到本地目录的映射），均使用绝对路径。显式 --workspace 使用该目录内的 index 和源目录，不读取个人映射。
+
+[技能使用说明](skills/agent-health/SKILL.md) · [健康检查说明](docs/cli-install.md)
 
 ## 公开仓基线（AH-01~AH-09）
 

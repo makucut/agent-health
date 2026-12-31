@@ -1,7 +1,7 @@
-"""Typer entry point for the Agent Health read-only CLI (AH-01~AH-09).
+"""Typer entry point for the Agent Health CLI (AH-01~AH-09).
 
 Prerequisites: Python 3 + typer installed in the dedicated .venv (see docs/cli-install.md).
-Cost: 0 model/API calls, no config changes, no AO writes, no MCP server calls.
+Cost: 0 model/API calls, no AO writes, no MCP server calls.
 Boundaries: read-only unified routes config, live ao role list, governance registry,
 role-directory skills and four independent client MCP config adapters.
 """
@@ -12,16 +12,17 @@ from typing import Optional
 
 import typer
 
-from . import core
+from . import core, __version__
 
 app = typer.Typer(
     name="agent-health",
+    invoke_without_command=True,
     help=(
-        "Agent Health CLI（只读、离线、脱敏，AH-01~AH-09）。\n"
+        "Agent Health CLI（健康检查与角色技能管理）。\n"
         "前提：独立 .venv 内安装 typer；其余逻辑仅用标准库。\n"
         "数据源：统一 routes 配置（AGENTOPS_ROUTE_CONFIG > 默认 routes 文件 > 显式参数）、实时 ao role list、"
         "脱敏登记表（治理层字段）、角色目录 skills 与四客户端配置文件（只读 adapter）。\n"
-        "费用：0 次模型/API 调用；不调用 MCP 服务器、不跨机 SSH、不改配置、不启停工具、不回写 AO。\n"
+        "费用：0 次模型/API 调用；不调用 MCP 服务器、不跨机 SSH、技能写入仅限显式管理命令、不启停工具、不回写 AO。\n"
         "边界：只读报告输出 stdout 与本地脱敏报告目录，不接 AO 运行代码、不做会话隔离。\n"
         "口径：四层状态（已安装/配置已启用/目标会话实际可见/任务实际调用）与四类结论不得互推；"
         "unknown 不判掉线或卡死，不产出实际节省结论。"
@@ -160,6 +161,7 @@ def _render_text(result, compact=False):
 @app.callback()
 def main(
     ctx: typer.Context,
+    version: bool = typer.Option(False, "--version", "-V"),
     registry: Optional[Path] = typer.Option(
         None, "--registry", help="可选只读登记表路径（默认 data/tool-registry.json，缺失时自动回退 routes + ao role list；显式传入且缺失时报错）"
     ),
@@ -172,7 +174,10 @@ def main(
     json_output: bool = typer.Option(False, "--json", help="输出脱敏 JSON"),
     report: bool = typer.Option(False, "--report", help="另写本地脱敏报告到 reports/cli/"),
 ):
-    """前提、费用与边界见 --help；全部命令严格只读。"""
+    """前提、费用与边界见 --help；技能管理可写入工作区。"""
+    if version:
+        typer.echo("agent-health " + __version__)
+        raise typer.Exit()
     ctx.obj = {
         "registry": registry,
         "route_config": route_config,
@@ -189,7 +194,7 @@ def probe_cmd(
     app: Optional[str] = typer.Option(None, "--app", help="按客户端/app 汇总相关角色工具需求"),
     tools: Optional[str] = typer.Option(None, "--tools", help="显式所需工具清单（逗号分隔，覆盖登记表需求）"),
 ):
-    """只读探查所需 MCP/Skill 的四层状态与 unknown；不推定可用、不改配置。"""
+    """只读探查所需 MCP/Skill 的四层状态与 unknown；不推定可用、技能写入仅限显式管理命令。"""
     if bool(role) == bool(app):
         typer.echo("参数错误: --role 与 --app 必须且只能指定一个", err=True)
         raise typer.Exit(code=2)
@@ -205,13 +210,19 @@ def probe_cmd(
     _emit(result, opts, "probe")
 
 
-@app.command("skills")
+skills_app = typer.Typer(invoke_without_command=True)
+app.add_typer(skills_app, name="skills")
+
+
+@skills_app.callback()
 def skills_cmd(
     ctx: typer.Context,
     role: Optional[str] = typer.Option(None, "--role", help="只看指定角色目录"),
     cross_check: bool = typer.Option(False, "--cross-check", help="可选离线 npx skills 交叉校验（仅建议，不联网）"),
 ):
-    """纯标准库只读盘点角色目录 skills 与 skills-lock.json v2；不写锁文件。"""
+    """Inventory or manage workspace skill links."""
+    if ctx.invoked_subcommand is not None:
+        return
     opts = _opts(ctx)
     registry, route_cfg, live_roles = _context(opts)
     try:
@@ -296,3 +307,68 @@ def hook_pre_notify_cmd(
         typer.echo("输入错误: %s" % str(exc), err=True)
         raise typer.Exit(code=2) from exc
     _emit(result, opts, "hook pre-notify")
+
+
+@skills_app.command("restore")
+def restore_cmd(
+    workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    check: bool = typer.Option(False, "--check"),
+):
+    """Link configured public and private skills without replacing existing files."""
+    from .assemble import assemble
+    try:
+        report = assemble(workspace, dry_run=dry_run, check=check)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        typer.echo(f"Cannot assemble skills: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(report, sort_keys=True))
+
+
+def _binding(action, workspace, **kwargs):
+    import subprocess
+    from .bindings import edit
+    try:
+        value = edit(action, workspace, **kwargs)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.CalledProcessError) as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
+@skills_app.command("create")
+def create_skill(skill: str, role: str = typer.Option(..., "--role"),
+                 workspace: Optional[Path] = typer.Option(None,"--workspace"),
+                 dry_run: bool = typer.Option(False,"--dry-run")):
+    """Create a private skill and register its first role."""
+    _binding("create", workspace, name=skill, role=role, dry_run=dry_run)
+
+
+@skills_app.command("link")
+def link_skill(skill: str, role: str = typer.Option(...,"--role"),
+               source: Optional[str] = typer.Option(None,"--source"),
+               workspace: Optional[Path] = typer.Option(None,"--workspace"),
+               dry_run: bool = typer.Option(False,"--dry-run")):
+    """Link an existing skill. Use --source alias/path/name for ambiguous names."""
+    _binding("link", workspace, name=skill,role=role,source=source,dry_run=dry_run)
+
+
+@skills_app.command("list")
+def list_skills(role: Optional[str] = typer.Option(None,"--role"),
+                workspace: Optional[Path] = typer.Option(None,"--workspace")):
+    """Show configured skill references for one role or the whole workspace."""
+    _binding("list",workspace,role=role)
+
+
+@skills_app.command("sync")
+def sync_skills(source: Optional[str] = typer.Option(None,"--source"),
+                workspace: Optional[Path] = typer.Option(None,"--workspace"),
+                dry_run: bool = typer.Option(False,"--dry-run")):
+    """Pin a reviewed source commit and refresh checksums. Does not push."""
+    _binding("sync",workspace,source=source,dry_run=dry_run)
+
+@skills_app.command("rm")
+def unlink_skill(skill: str, role: str = typer.Option(...,"--role"),
+                 workspace: Optional[Path] = typer.Option(None,"--workspace"),
+                 dry_run: bool = typer.Option(False,"--dry-run")):
+    """Remove one configured role link, preserving the source."""
+    _binding("rm", workspace, name=skill,role=role,dry_run=dry_run)
