@@ -395,7 +395,7 @@ class AgentHealthCliTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"AGENT_HEALTH_HOME": str(custom)}):
             self.assertEqual(core.resolve_root(), custom.resolve())
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(core.resolve_root(), Path.home() / "platform" / "agent-health")
+            self.assertEqual(core.resolve_root(), core.HOME_ROOT)
 
     def test_root_derived_paths(self):
         self.assertEqual(core.ROOT, core.resolve_root())
@@ -414,21 +414,25 @@ class AgentHealthCliTests(unittest.TestCase):
 
     def test_synthetic_default_registry_readonly_and_clean(self):
         """All commands work against the in-repo synthetic default registry."""
-        cmds = [
-            ["--json", "status"],
-            ["--json", "probe", "--role", "agent-health-synthetic"],
-            ["--json", "binding"],
-            ["--json", "mcp"],
-            ["--json", "skills"],
-        ]
-        for args in cmds:
-            r = self.runner.invoke(app, ["--route-config", str(FIXTURES / "cli_routes.json"),
-                                         "--config-home", str(self.home)] + args)
-            if "agent-health-synthetic" in args:
-                self.assertEqual(r.exit_code, 2)
-                continue
-            self.assertEqual(r.exit_code, 0, (args, r.output[:400]))
-            self._assert_clean(r.output)
+        # The default registry resolves from the import-time root; pin it to this
+        # checkout so the suite also passes against an installed wheel whose
+        # process HOME differs from the maintainer checkout.
+        with mock.patch.object(core, "DEFAULT_REGISTRY", ROOT / "data" / "tool-registry.json"):
+            cmds = [
+                ["--json", "status"],
+                ["--json", "probe", "--role", "agent-health-synthetic"],
+                ["--json", "binding"],
+                ["--json", "mcp"],
+                ["--json", "skills"],
+            ]
+            for args in cmds:
+                r = self.runner.invoke(app, ["--route-config", str(FIXTURES / "cli_routes.json"),
+                                             "--config-home", str(self.home)] + args)
+                if "agent-health-synthetic" in args:
+                    self.assertEqual(r.exit_code, 2)
+                    continue
+                self.assertEqual(r.exit_code, 0, (args, r.output[:400]))
+                self._assert_clean(r.output)
 
 
     def test_ac_ah_01_no_private_db_dependency_and_fail_open(self):
