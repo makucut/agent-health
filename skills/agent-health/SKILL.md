@@ -59,6 +59,9 @@ session by the client's normal mechanism. Confirm the continuation point with
 `ah presets confirm-resume ROLE --workspace ROOT --continuation TEXT`.
 Unconfirmed handoffs remain pending. AH never starts a client, edits a route,
 or declares a session. `ah presets rollback` restores a saved role config.
+Each handoff keeps an independent history entry and backup. Rollback requires
+matching state and the exact file version AH applied; it refuses changed files,
+missing/corrupt backups or mismatched state instead of overwriting them.
 
 `ah quota diagnose --source SOURCE --snapshot FILE` normalizes a user-provided
 local sanitized snapshot. It makes no provider or client calls and sends no

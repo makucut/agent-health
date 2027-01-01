@@ -4,9 +4,13 @@ This module edits only files below a caller-selected workspace. It never starts
 clients, contacts providers, or modifies session routes.
 """
 import json
+import hashlib
+import os
 import re
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 
 def _read(path, default):
@@ -15,7 +19,25 @@ def _read(path, default):
 
 def _write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    payload = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    _atomic_write(path, payload)
+
+
+def _atomic_write(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def _sha(payload):
+    return hashlib.sha256(payload).hexdigest()
 
 
 def _client_model(client, model):
@@ -77,6 +99,47 @@ def _handoff_file(root, role):
     if directory.is_symlink() or path.is_symlink() or not path.resolve().is_relative_to(root):
         raise ValueError("redirected handoff file")
     return path
+
+
+def _handoff_history_dir(root, role):
+    if not isinstance(role, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", role):
+        raise ValueError("invalid role name")
+    parent = root / "handoffs"
+    directory = parent / role
+    if (parent.is_symlink() or directory.is_symlink()
+            or not directory.resolve().is_relative_to(root)):
+        raise ValueError("redirected handoff history")
+    return directory
+
+
+def _handoff_history_file(root, role, handoff_id):
+    if not isinstance(handoff_id, str) or not re.fullmatch(r"[0-9a-f]{32}", handoff_id):
+        raise ValueError("invalid handoff ID")
+    path = _handoff_history_dir(root, role) / f"{handoff_id}.json"
+    if path.is_symlink() or not path.resolve().is_relative_to(root):
+        raise ValueError("redirected handoff history file")
+    return path
+
+
+def _load_handoff(root, role):
+    current = _handoff_file(root, role)
+    if not current.is_file():
+        raise ValueError("no current handoff for role")
+    state = _read(current, {})
+    handoff_id = state.get("handoff_id")
+    history = _handoff_history_file(root, role, handoff_id)
+    if not history.is_file() or _read(history, None) != state:
+        raise ValueError("handoff state/history mismatch; no files changed")
+    return state, current, history
+
+
+def _save_handoff(root, state, *, new=False):
+    history = _handoff_history_file(root, state["role"], state["handoff_id"])
+    current = _handoff_file(root, state["role"])
+    if new and (history.exists() or history.is_symlink()):
+        raise ValueError("handoff ID collision; no files changed")
+    _write(history, state)
+    _write(current, state)
 
 
 def validate(workspace):
@@ -156,21 +219,30 @@ def begin_handoff(workspace, role, *, objective, task, progress, side_effects, b
         old = _read(handoff, {})
         if old.get("status") not in {"complete", "rolled_back"}:
             raise ValueError("an unfinished handoff already exists")
-    _write(handoff, {
-        "schema": 1, "role": role, "status": "awaiting_old_stop",
+        if old.get("handoff_id"):
+            old, _, _ = _load_handoff(root, role)
+        else:
+            # Preserve a completed record written by the earlier single-record format.
+            legacy_dir = _handoff_history_dir(root, role)
+            legacy_dir.mkdir(parents=True, exist_ok=True)
+            legacy_path = legacy_dir / f"legacy-{uuid4().hex}.json"
+            _write(legacy_path, old)
+    handoff_id = uuid4().hex
+    state = {
+        "schema": 1, "role": role, "handoff_id": handoff_id, "status": "awaiting_old_stop",
         "from": preview["from"], "to": preview["to"], "fallback": preview["fallback"],
         "handoff": {"objective": objective, "task": task, "progress": progress,
                     "side_effects": side_effects, "blockers": blockers, "next_step": next_step},
         "old_stop_confirmed": False, "new_resume_confirmed": False,
         "updated_utc": datetime.now(timezone.utc).isoformat(),
-    })
-    return _read(handoff, {})
+    }
+    _save_handoff(root, state, new=True)
+    return state
 
 
 def confirm_old_stop(workspace, role):
     root = Path(workspace).resolve(strict=True)
-    handoff = _handoff_file(root, role)
-    state = _read(handoff, {})
+    state, _, _ = _load_handoff(root, role)
     if state.get("role") != role or state.get("status") != "awaiting_old_stop":
         raise ValueError("handoff is not awaiting old-session stop confirmation")
     target = state.get("to")
@@ -178,22 +250,40 @@ def confirm_old_stop(workspace, role):
         raise ValueError("invalid handoff target")
     _client_model(target.get("client"), target.get("model"))
     config = _role_config(root, role)
-    if config.exists():
-        backup = config.with_suffix(".json.bak")
-        if backup.exists():
-            raise ValueError("backup already exists; preserve it and resolve manually")
-        backup.write_bytes(config.read_bytes())
-    _write(config, target)
+    baseline_exists = config.exists()
+    baseline = config.read_bytes() if baseline_exists else None
+    backup_path = None
+    if baseline_exists:
+        backup = _handoff_history_dir(root, role) / f"{state['handoff_id']}.backup.json"
+        if backup.exists() or backup.is_symlink():
+            raise ValueError("this handoff backup already exists; no files changed")
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        with backup.open("xb") as stream:
+            stream.write(baseline)
+            stream.flush()
+            os.fsync(stream.fileno())
+        backup_path = backup.relative_to(root).as_posix()
+    if config.exists() != baseline_exists or (baseline_exists and config.read_bytes() != baseline):
+        if backup_path:
+            (root / backup_path).unlink(missing_ok=True)
+        raise ValueError("role config changed during confirmation; no config write performed")
+    applied = (json.dumps(target, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    _atomic_write(config, applied)
     state.update(status="awaiting_new_resume", old_stop_confirmed=True,
+                 baseline_exists=baseline_exists,
+                 baseline_sha256=_sha(baseline) if baseline_exists else None,
+                 backup_path=backup_path,
+                 backup_sha256=_sha(baseline) if baseline_exists else None,
+                 applied_sha256=_sha(applied),
+                 config_applied=True,
                  updated_utc=datetime.now(timezone.utc).isoformat())
-    _write(handoff, state)
+    _save_handoff(root, state)
     return state
 
 
 def confirm_new_resume(workspace, role, *, continuation):
     root = Path(workspace).resolve(strict=True)
-    handoff = _handoff_file(root, role)
-    state = _read(handoff, {})
+    state, _, _ = _load_handoff(root, role)
     if (state.get("role") != role or state.get("status") != "awaiting_new_resume"
             or not state.get("old_stop_confirmed")):
         raise ValueError("old-session stop has not been confirmed")
@@ -201,19 +291,48 @@ def confirm_new_resume(workspace, role, *, continuation):
         raise ValueError("new-session continuation point is required")
     state.update(status="complete", new_resume_confirmed=True, continuation=continuation,
                  updated_utc=datetime.now(timezone.utc).isoformat())
-    _write(handoff, state)
+    _save_handoff(root, state)
     return state
 
 
 def rollback(workspace, role):
     root = Path(workspace).resolve(strict=True)
+    state, _, _ = _load_handoff(root, role)
     config = _role_config(root, role)
-    backup = config.with_suffix(".json.bak")
-    if backup.is_symlink() or not backup.is_file() or not backup.resolve().is_relative_to(root):
-        raise ValueError("no role configuration backup to restore")
-    config.write_bytes(backup.read_bytes())
-    state_path = _handoff_file(root, role)
-    state = _read(state_path, {})
-    state.update(status="rolled_back", updated_utc=datetime.now(timezone.utc).isoformat())
-    _write(state_path, state)
-    return {"role": role, "restored": True, "path": str(config)}
+    if (state.get("role") != role or state.get("status") not in {"awaiting_new_resume", "complete"}
+            or not state.get("old_stop_confirmed") or not state.get("config_applied")):
+        raise ValueError("current handoff state does not permit rollback; no files changed")
+    if not config.is_file() or config.is_symlink():
+        raise ValueError("applied role config is missing or redirected; no files changed")
+    current = config.read_bytes()
+    if _sha(current) != state.get("applied_sha256"):
+        raise ValueError("role config changed since this handoff; preserve it and reconcile manually")
+
+    if state.get("baseline_exists"):
+        backup_rel = state.get("backup_path")
+        if not isinstance(backup_rel, str):
+            raise ValueError("handoff backup path is missing; no files changed")
+        backup = root / backup_rel
+        if (backup.is_symlink() or not backup.is_file() or not backup.resolve().is_relative_to(root)):
+            raise ValueError("handoff backup is missing or redirected; no files changed")
+        original = backup.read_bytes()
+        if (_sha(original) != state.get("backup_sha256")
+                or _sha(original) != state.get("baseline_sha256")):
+            raise ValueError("handoff backup checksum mismatch; no files changed")
+        if _sha(config.read_bytes()) != state.get("applied_sha256"):
+            raise ValueError("role config changed during rollback; no files changed")
+        _atomic_write(config, original)
+        action = "restored"
+    else:
+        if state.get("backup_path") is not None or state.get("baseline_sha256") is not None:
+            raise ValueError("handoff baseline state mismatch; no files changed")
+        if _sha(config.read_bytes()) != state.get("applied_sha256"):
+            raise ValueError("role config changed during rollback; no files changed")
+        config.unlink()
+        action = "removed_created_config"
+
+    state.update(status="rolled_back", rolled_back_action=action,
+                 updated_utc=datetime.now(timezone.utc).isoformat())
+    _save_handoff(root, state)
+    return {"role": role, "restored": True, "action": action,
+            "handoff_id": state["handoff_id"], "path": str(config)}

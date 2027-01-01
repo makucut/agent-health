@@ -113,6 +113,12 @@ is started by the user through the client's existing mechanism and must confirm
 its continuation point with `confirm-resume`. AH never starts a client, changes
 a route, declares a session, or treats a timeout as confirmation. An incomplete
 handoff remains pending; `rollback` restores the saved role configuration.
+Each handoff has a stable local ID, its own history record and (when a prior
+config existed) its own checksum-verified backup. Rollback verifies the active
+handoff and the exact config version AH wrote. If the config changed, handoff
+state diverged, or a backup is missing/corrupt, AH refuses to overwrite and
+reports why. When the config did not exist before the handoff, a valid rollback
+removes only AH's unchanged file and restores that absence.
 
 Quota diagnosis is explicitly on-demand and reads a user-provided local,
 sanitized snapshot. It never calls a provider or client:
