@@ -7,6 +7,10 @@ description: Manage public and private role skills, prepare new roles, plan pres
 
 Use `ah --version` and `ah skills --help`. These instructions target the public 0.2.2 CLI on macOS/Linux. Installing the skill alone does not install the CLI. For wheel installation use the [README](https://github.com/makucut/agent-health#readme).
 
+## CLI distribution
+
+The PyPI distribution is `makucut-agent-health`. Try `uvx --from makucut-agent-health ah --version` or install on a clean workstation with `uv tool install makucut-agent-health`. Check `uv tool list` and `command -v ah` before changing existing installations. Upgrade that PyPI tool with `uv tool upgrade makucut-agent-health`. The original GitHub wheel and custom launchers can own the same commands. Preserve them until migration is intentional. Skill updates are separate.
+
 ## First use
 
 1. Determine whether the user wants a temporary demo, an existing team, or a new team. Use the [two-repository walkthrough](https://github.com/makucut/agent-health/blob/main/docs/team-setup.md) for exact commands. Never depend on the maintainer's private repositories.

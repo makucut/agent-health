@@ -4,17 +4,22 @@
 
 ## 直接试用或安装 0.2.2
 
-已有 uv 时，先用 `uvx` 临时试用。需要长期使用时，用 `uv tool install` 安装 `ah` 和 `agent-health` 两个命令。两种方式都使用同一份发布包。
+[PyPI 发行包](https://pypi.org/project/makucut-agent-health/)名为 `makucut-agent-health`，命令为 `ah` 和 `agent-health`。需要 Python 3.10 及以上版本。
+
+临时运行，无需永久安装。
 
 ```bash
-wheel=https://github.com/makucut/agent-health/releases/download/v0.2.2/agent_health-0.2.2-py3-none-any.whl
-uvx --from "$wheel" ah --version
+uvx --from makucut-agent-health ah --version
 ```
 
+长期使用时，在新环境安装。
+
 ```bash
-uv tool install "$wheel"
+uv tool install makucut-agent-health
 ah --version
 ```
+
+以后升级用 `uv tool upgrade makucut-agent-health`。如已通过旧版 GitHub wheel 或定制启动器安装，先用 `uv tool list` 和 `command -v ah` 核对来源。两种发行包使用相同的命令名，避免直接覆盖既有入口。CLI 升级与角色技能更新分开执行。
 
 ### 下载校验后安装
 
