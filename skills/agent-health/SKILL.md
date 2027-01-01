@@ -5,7 +5,7 @@ description: Inspect role skill assignments, configure a private skill library a
 
 # Agent Health
 
-Use `ah --version` and `ah skills --help`. These instructions target the public 0.2.1 CLI on macOS/Linux. Installing the skill alone does not install the CLI. For wheel installation use the [README](https://github.com/makucut/agent-health#readme).
+Use `ah --version` and `ah skills --help`. These instructions target the public 0.2.2 CLI on macOS/Linux. Installing the skill alone does not install the CLI. For wheel installation use the [README](https://github.com/makucut/agent-health#readme).
 
 ## First use
 

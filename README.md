@@ -2,13 +2,13 @@
 
 用同一张配置表管理角色技能。编辑者和审稿人可以共用一份技能，换机后从固定版本恢复各自的入口。AH 也提供只读健康检查。任务板由 [Agent Ops](https://github.com/makucut/agent-ops) 管理，单独试用 AH 无需任务库或模型密钥。
 
-## 安装 0.2.1
+## 安装 0.2.2
 
-技能管理适用于 macOS 和 Linux，需要 Python 3.10+、Git 和 uv。在空目录下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.1) 的 wheel 和 SHA256SUMS，校验后安装。已有 AH 时先核对版本和扩展，避免覆盖定制安装。
+技能管理适用于 macOS 和 Linux，需要 Python 3.10+、Git 和 uv。在空目录下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.2) 的 wheel 和 SHA256SUMS，校验后安装。已有 AH 时先核对版本和扩展，避免覆盖定制安装。
 
 ```bash
-base=https://github.com/makucut/agent-health/releases/download/v0.2.1
-wheel=agent_health-0.2.1-py3-none-any.whl
+base=https://github.com/makucut/agent-health/releases/download/v0.2.2
+wheel=agent_health-0.2.2-py3-none-any.whl
 curl -fLsS "$base/$wheel" -o "$wheel" &&
 curl -fLsS "$base/SHA256SUMS" -o SHA256SUMS &&
 (shasum -a 256 -c SHA256SUMS || sha256sum -c SHA256SUMS) &&
@@ -16,7 +16,7 @@ uv tool install "./$wheel" &&
 ah --version
 ```
 
-预期输出 `agent-health 0.2.1`。找不到命令时检查 `uv tool dir --bin` 是否在 PATH 中。让客户端读取[技能说明](skills/agent-health/SKILL.md)可了解使用方法。单独安装提示词不会安装 CLI。
+预期输出 `agent-health 0.2.2`。找不到命令时检查 `uv tool dir --bin` 是否在 PATH 中。让客户端读取[技能说明](skills/agent-health/SKILL.md)可了解使用方法。单独安装提示词不会安装 CLI。
 
 ## 五分钟试用
 
