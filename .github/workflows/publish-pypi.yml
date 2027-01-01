@@ -1,0 +1,56 @@
+name: Publish verified AH wheel
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version without v
+        required: true
+        type: string
+      sha256:
+        description: SHA256 of the accepted wheel
+        required: true
+        type: string
+      publish:
+        description: Upload to PyPI after verification
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency:
+  group: ah-pypi
+  cancel-in-progress: false
+
+jobs:
+  wheel:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check release artifact against the reviewed digest
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          wheel="agent_health-$VERSION-py3-none-any.whl"
+          mkdir dist
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$wheel" --dir dist
+          printf '%s  dist/%s\n' "$DIGEST" "$wheel" | sha256sum --check
+          python - "$VERSION" "dist/$wheel" <<'PY'
+          import email, sys, zipfile
+          version, filename = sys.argv[1:]
+          with zipfile.ZipFile(filename) as archive:
+              meta = email.message_from_bytes(archive.read(f"agent_health-{version}.dist-info/METADATA"))
+              if meta["Name"] != "agent-health" or meta["Version"] != version:
+                  raise SystemExit("Wheel metadata mismatch")
+          PY
+      - name: Publish with PyPI Trusted Publishing
+        if: inputs.publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086

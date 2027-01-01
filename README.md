@@ -2,7 +2,21 @@
 
 用同一张配置表管理角色技能。编辑者和审稿人可以共用一份技能，换机后从固定版本恢复各自的入口。AH 也提供只读健康检查。任务板由 [Agent Ops](https://github.com/makucut/agent-ops) 管理，单独试用 AH 无需任务库或模型密钥。
 
-## 安装 0.2.2
+## 直接试用或安装 0.2.2
+
+已有 uv 时，先用 `uvx` 临时试用。需要长期使用时，用 `uv tool install` 安装 `ah` 和 `agent-health` 两个命令。两种方式都使用同一份发布包。
+
+```bash
+wheel=https://github.com/makucut/agent-health/releases/download/v0.2.2/agent_health-0.2.2-py3-none-any.whl
+uvx --from "$wheel" ah --version
+```
+
+```bash
+uv tool install "$wheel"
+ah --version
+```
+
+### 下载校验后安装
 
 技能管理适用于 macOS 和 Linux，需要 Python 3.10+、Git 和 uv。在空目录下载 [GitHub Release](https://github.com/makucut/agent-health/releases/tag/v0.2.2) 的 wheel 和 SHA256SUMS，校验后安装。已有 AH 时先核对版本和扩展，避免覆盖定制安装。
 
