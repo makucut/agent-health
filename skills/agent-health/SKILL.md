@@ -27,6 +27,23 @@ Use `--workspace ROOT` or a local `~/.config/agent-health/skills-workspace.json`
 
 Report what changed, unresolved sources and whether a fresh restore passed. Keep user-global skills untouched. Role links do not declare an AO role or authorize task operations.
 
+### Manager update checklist
+
+Keep one source per skill and let AH maintain role symlinks. Never copy a
+release into individual role folders or a global skills directory.
+
+- Check `ah skills update --help` first. If missing, report the installed
+  version and upgrade AH separately before attempting public updates.
+- Read `index/skill-sources.json`. For private or Git-pinned sources, review
+  the intended checkout and preview `ah skills sync --source ALIAS --workspace ROOT --dry-run`.
+  Remove `--dry-run` to record that commit. Restore missing links, then run
+  `ah skills restore --workspace ROOT --check`. Do not use npx on these sources.
+- For an unpinned public source, use the steps below. For a configured local
+  profile with a separate index, omit `--workspace ROOT` on update and sync.
+  Repeat the update preview after applying. Expect zero changes for the same
+  revision. Report skipped roles separately and inspect their links. Restore
+  requires a source workspace with its own index. Verify client reload separately.
+
 ### Public releases
 
 For a dedicated public alias without Git pins, preview
