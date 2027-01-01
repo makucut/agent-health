@@ -56,10 +56,12 @@ def update(workspace, source, repo, dry_run=False):
         roles = json.load(handle)
         plan = json.loads(manifest.read_text())
         spec = plan['sources'][source]
-        if plan['schema'] != 1 or spec['visibility'] != 'public':
-            raise ValueError('only public sources can be updated with npx')
+        if plan['schema'] != 1:
+            raise ValueError('unsupported skill source schema')
+        if spec['visibility'] != 'public':
+            raise ValueError('only public sources can be updated with npx; for private sources use ah skills sync and ah skills restore')
         if source in plan.get('revisions', {}):
-            raise ValueError('use sync for Git pins or create a dedicated public alias')
+            raise ValueError('Git-pinned source: use ah skills sync and ah skills restore')
         old = Path(cfg['sources'][source]) if local else root/relative(spec['root'])
         if old.resolve()!=old or old.is_relative_to(global_dir) or old in (Path('/'), Path.home()):
             raise ValueError('unsafe source')

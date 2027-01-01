@@ -58,6 +58,38 @@ class Updates(unittest.TestCase):
             self.apply()
         self.assertEqual(self.file.read_text(),'local')
 
+    def test_private_and_pinned_guidance_without_fetch(self):
+        plan = json.loads(self.manifest.read_text())
+        plan['revisions'] = {'source': 'a' * 40}
+        self.manifest.write_text(json.dumps(plan))
+        before = self.manifest.read_bytes()
+        for alias in ('source', 'secret'):
+            for preview in (True, False):
+                with self.subTest(alias=alias, preview=preview):
+                    with self.assertRaisesRegex(ValueError, 'ah skills sync.*ah skills restore'):
+                        update(self.w, alias, 'org/repo', preview)
+        self.fetch.assert_not_called()
+        self.assertEqual(self.manifest.read_bytes(), before)
+        self.assertFalse(self.file.exists())
+
+    def test_bad_mapping_and_redirect_are_preserved(self):
+        original = json.loads(self.manifest.read_text())
+        bad = dict(original, links={'roles/a/outside/sample': 'source/sample'})
+        self.manifest.write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError, 'invalid mapping'):
+            self.apply()
+        self.fetch.assert_not_called()
+        self.manifest.write_text(json.dumps(original))
+        target = self.w / 'neighbor'
+        target.mkdir()
+        parent = self.file.parents[2]
+        parent.parent.mkdir(parents=True)
+        parent.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'redirected destination'):
+            self.apply()
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertTrue(parent.is_symlink())
+
     def test_rollback(self):
         self.apply()
         self.version='two'
