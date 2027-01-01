@@ -63,3 +63,28 @@ ah skills restore --workspace "$root" --check
 管理命令使用 `--workspace` 或[本机路径配置](docs/team-setup.md#本机快捷配置)。`restore` 始终显式传入工作区。AH 不接管用户全局技能，也不授予任务权限。
 
 [健康检查与源码安装](docs/cli-install.md) · [公开内容边界](docs/public-repo-manifest.md)
+
+### Update public role skills together
+
+Use a dedicated public source alias without Git revision pins, e.g. `runtime`
+with mappings like `runtime/agent-ops`. Run on each workstation. For a local
+profile omit `--workspace ROOT`. Update only from a trusted repository.
+
+```sh
+ah skills update --workspace ROOT --source runtime --from makucut/agent-ops --dry-run
+ah skills update --workspace ROOT --source runtime --from makucut/agent-ops
+ah skills restore --workspace ROOT --check
+```
+
+Each invocation downloads the selected names once with npx skills add in a
+temporary project and HOME. Preview may access the network and npm cache.
+Use an absolute path to a reviewed checkout for reproducible input. Compare
+the returned content revision. A moving repository can change after preview.
+This updates documentation and skill files only. Install executable upgrades
+separately. No live session reload is implied.
+
+AH stores immutable releases in ROOT/.ah-public and changes the alias in
+the source manifest or machine profile. Keep the release for offline restore
+or repopulate it with update before restore on a fresh machine. Private sources
+and Git pins stay separate. Conflicting copies or managed edits stop the batch.
+Review skipped unmounted roles. Reapply the prior checkout to roll back.

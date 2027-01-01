@@ -372,3 +372,19 @@ def unlink_skill(skill: str, role: str = typer.Option(...,"--role"),
                  dry_run: bool = typer.Option(False,"--dry-run")):
     """Remove one configured role link, preserving the source."""
     _binding("rm", workspace, name=skill,role=role,dry_run=dry_run)
+
+@skills_app.command("update")
+def update_skills(source: str = typer.Option(..., "--source"),
+                  repo: str = typer.Option(..., "--from"),
+                  workspace: Optional[Path] = typer.Option(None, "--workspace"),
+                  dry_run: bool = typer.Option(False, "--dry-run")):
+    """Fetch a public source once via npx and update its configured role links."""
+    import subprocess
+    from .public_update import update
+    try:
+        report = update(workspace, source, repo, dry_run)
+    except subprocess.SubprocessError:
+        raise typer.BadParameter("npx fetch failed or timed out") from None
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(report, sort_keys=True))

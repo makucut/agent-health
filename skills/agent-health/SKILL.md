@@ -26,3 +26,12 @@ Use `--workspace ROOT` or a local `~/.config/agent-health/skills-workspace.json`
 - `ah skills restore --workspace ROOT` requires an explicit root. It adds missing links from prepared files. Use `--check` to validate links and report conflicts. Verify Git revisions separately.
 
 Report what changed, unresolved sources and whether a fresh restore passed. Keep user-global skills untouched. Role links do not declare an AO role or authorize task operations.
+
+### Public releases
+
+For a dedicated public alias without Git pins, preview
+`ah skills update --source ALIAS --from OWNER/REPO --workspace ROOT --dry-run`.
+Review the names, skipped destinations and content revision. Repeat without
+`--dry-run` to update mapped roles via one isolated npx fetch per workstation.
+Use an absolute reviewed checkout instead of OWNER/REPO to freeze the input.
+Check restore on the source workspace. This does not upgrade a CLI or private skills.
