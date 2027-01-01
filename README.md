@@ -88,3 +88,41 @@ the source manifest or machine profile. Keep the release for offline restore
 or repopulate it with update before restore on a fresh machine. Private sources
 and Git pins stay separate. Conflicting copies or managed edits stop the batch.
 Review skipped unmounted roles. Reapply the prior checkout to roll back.
+# Role model presets and quota snapshots
+
+These commands operate only on an explicitly selected workspace. Presets are
+long-term user data; saving or previewing one does not change a running client.
+OpenCode preset models use full `provider/model` names. Other clients use their
+native identifiers. Fallbacks are ordered candidates, not an automatic switch.
+Validation checks schema and identifier shape offline; it does not assert that
+a provider account can access a model.
+
+```sh
+ah presets validate --workspace ./team
+ah presets list --workspace ./team
+ah presets set writer --workspace ./team --client opencode --model example/primary --fallback alternate/backup
+ah presets preview writer --workspace ./team --client opencode --model example/primary
+ah presets export --workspace ./team --output ./team-presets-copy.json
+```
+
+Explicitly applying a preset uses a recorded two-confirmation handoff. First
+create the handoff record with objective, task, progress, side effects, blockers
+and next step. The old session must stop writing before `confirm-stop`; only
+then does AH back up and update that role's local `model.json`. The new session
+is started by the user through the client's existing mechanism and must confirm
+its continuation point with `confirm-resume`. AH never starts a client, changes
+a route, declares a session, or treats a timeout as confirmation. An incomplete
+handoff remains pending; `rollback` restores the saved role configuration.
+
+Quota diagnosis is explicitly on-demand and reads a user-provided local,
+sanitized snapshot. It never calls a provider or client:
+
+```sh
+ah quota diagnose --source agy --snapshot ./fixtures/agy-usage.json
+```
+
+Supported offline shapes cover AGY grouped buckets, Codex account rate limits,
+OpenCode Go limits and a user-provided redacted Claude statusline. Pools and
+AGY groups remain separate. Missing evidence, stale or untimestamped data,
+authentication errors, 429 responses and unsupported providers are `unknown`, not exhaustion. No
+quota result is sent to AO.

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "roles": {
+    "writer": {
+      "client": "opencode",
+      "model": "example/primary",
+      "fallback": ["alternate/backup"]
+    },
+    "reviewer": {
+      "client": "claude",
+      "model": "sonnet",
+      "fallback": []
+    }
+  }
+}

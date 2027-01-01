@@ -35,3 +35,33 @@ Review the names, skipped destinations and content revision. Repeat without
 `--dry-run` to update mapped roles via one isolated npx fetch per workstation.
 Use an absolute reviewed checkout instead of OWNER/REPO to freeze the input.
 Check restore on the source workspace. This does not upgrade a CLI or private skills.
+
+### Role model presets and quota snapshots
+
+Model presets live in `index/model-presets.json` and are independent of skills,
+AO and live client state. Validate, list, preview and export only against an
+explicit workspace. OpenCode uses complete `provider/model` identifiers;
+other clients use their native model identifiers. Fallbacks are ordered
+candidates and are never selected automatically.
+Validation is offline schema/identifier validation, not a live availability test.
+
+Save an approved long-term entry with
+`ah presets set ROLE --workspace ROOT --client CLIENT --model MODEL`
+(repeat `--fallback MODEL` for ordered candidates). Saving changes only the
+workspace preset index.
+
+For a deliberate preset change, use `ah presets apply ROLE --workspace ROOT`
+with `--objective`, `--task`, `--progress`, `--side-effects`, `--blockers` and
+`--next-step`. This only records the planned handoff. The old session must
+confirm it stopped writing via `ah presets confirm-stop ROLE --workspace ROOT`;
+AH then backs up and updates the role's `model.json`. The user starts the new
+session by the client's normal mechanism. Confirm the continuation point with
+`ah presets confirm-resume ROLE --workspace ROOT --continuation TEXT`.
+Unconfirmed handoffs remain pending. AH never starts a client, edits a route,
+or declares a session. `ah presets rollback` restores a saved role config.
+
+`ah quota diagnose --source SOURCE --snapshot FILE` normalizes a user-provided
+local sanitized snapshot. It makes no provider or client calls and sends no
+result to AO. AGY groups and pools remain separate. Codex, OpenCode Go and
+redacted Claude statusline shapes are supported; unknown or incomplete sources,
+stale or untimestamped snapshots, authentication errors and 429 are reported as `unknown`.

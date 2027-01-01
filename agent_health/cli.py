@@ -213,6 +213,106 @@ def probe_cmd(
 skills_app = typer.Typer(invoke_without_command=True)
 app.add_typer(skills_app, name="skills")
 
+presets_app = typer.Typer(no_args_is_help=True, help="Manage offline, user-owned role model presets.")
+app.add_typer(presets_app, name="presets")
+quota_app = typer.Typer(no_args_is_help=True, help="Normalize an explicitly supplied local quota snapshot.")
+app.add_typer(quota_app, name="quota")
+
+
+def _preset_call(fn, *args, **kwargs):
+    from . import presets
+    try:
+        result = fn(*args, **kwargs)
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        typer.echo(f"Preset operation failed: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(result, ensure_ascii=False, sort_keys=True))
+
+
+@presets_app.command("list")
+def preset_list(workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    from .presets import list_presets
+    _preset_call(list_presets, workspace)
+
+
+@presets_app.command("validate")
+def preset_validate(workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    from .presets import validate
+    _preset_call(validate, workspace)
+
+
+@presets_app.command("set")
+def preset_set(role: str, client: str = typer.Option(..., "--client"),
+               model: str = typer.Option(..., "--model"),
+               fallback: list[str] = typer.Option([], "--fallback"),
+               workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    """Save one role's long-term preset without changing a live session."""
+    from .presets import set_preset
+    _preset_call(set_preset, workspace, role, client, model, fallback)
+
+
+@presets_app.command("export")
+def preset_export(workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False),
+                  output: Path = typer.Option(..., "--output")):
+    from .presets import export_presets
+    _preset_call(export_presets, workspace, output)
+
+
+@presets_app.command("preview")
+def preset_preview(role: str, workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False),
+                   client: Optional[str] = typer.Option(None, "--client"),
+                   model: Optional[str] = typer.Option(None, "--model")):
+    from .presets import apply_preview
+    _preset_call(apply_preview, workspace, role, client, model)
+
+
+@presets_app.command("apply")
+def preset_apply(role: str, workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False),
+                 objective: str = typer.Option(..., "--objective"),
+                 task: str = typer.Option(..., "--task"),
+                 progress: str = typer.Option(..., "--progress"),
+                 side_effects: str = typer.Option(..., "--side-effects"),
+                 blockers: str = typer.Option(..., "--blockers"),
+                 next_step: str = typer.Option(..., "--next-step"),
+                 client: Optional[str] = typer.Option(None, "--client"),
+                 model: Optional[str] = typer.Option(None, "--model")):
+    """Create a handoff record; no model config changes until old-stop confirmation."""
+    from .presets import begin_handoff
+    _preset_call(begin_handoff, workspace, role, objective=objective, task=task, progress=progress,
+                 side_effects=side_effects, blockers=blockers, next_step=next_step,
+                 client=client, model=model)
+
+
+@presets_app.command("confirm-stop")
+def preset_confirm_stop(role: str, workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    from .presets import confirm_old_stop
+    _preset_call(confirm_old_stop, workspace, role)
+
+
+@presets_app.command("confirm-resume")
+def preset_confirm_resume(role: str, continuation: str = typer.Option(..., "--continuation"),
+                          workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    from .presets import confirm_new_resume
+    _preset_call(confirm_new_resume, workspace, role, continuation=continuation)
+
+
+@presets_app.command("rollback")
+def preset_rollback(role: str, workspace: Path = typer.Option(..., "--workspace", exists=True, file_okay=False)):
+    from .presets import rollback
+    _preset_call(rollback, workspace, role)
+
+
+@quota_app.command("diagnose")
+def quota_diagnose(source: str = typer.Option(..., "--source"),
+                   snapshot: Path = typer.Option(..., "--snapshot", exists=True, dir_okay=False)):
+    from .quota import diagnose_file
+    try:
+        result = diagnose_file(source, snapshot)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        typer.echo(f"Quota snapshot unavailable: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(result, ensure_ascii=False, sort_keys=True))
+
 
 @skills_app.callback()
 def skills_cmd(

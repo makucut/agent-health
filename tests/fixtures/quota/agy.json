@@ -1,0 +1,1 @@
+{"buckets":[{"group":"standard","pools":[{"pool":"five-hour","remaining_percent":44,"reset_at":"synthetic-reset"}]},{"group":"priority","pools":[{"pool":"weekly","remaining":8,"total":10,"unit":"requests","reset_at":"synthetic-reset"}]}]}
